@@ -109,12 +109,12 @@ canvas#gl.wasted{filter:grayscale(1) contrast(1.1) brightness(.8)}
       </div>
       <button id="startbtn" class="btn gta">开始破坏 ▶</button>
       <div class="tnote">炸得越狠，通缉星越多。小心警车！绿色箱子补充火箭弹。</div>
-      <div class="tnote" style="font-size:11px;opacity:.75">地图出典: 国土交通省 PLATEAU（3D都市模型 东京都江户川区 2025年度，含 LOD2 外观贴图）加工制作，按 CC BY 4.0 兼容条件使用 · 位置参考 © OpenStreetMap contributors</div>
+      <div class="tnote" style="font-size:11px;opacity:.75">地图出典: 国土交通省 PLATEAU（3D都市模型 东京都江户川区 2025年度）加工制作，按 CC BY 4.0 兼容条件使用 · 位置参考 © OpenStreetMap contributors<br>北口外观参考: Wikimedia Commons「Jr-koiwastation-north-april24-2016.jpg」（Nesnad, 2016, CC BY-SA 4.0）、「JR Koiwa sta 001.jpg」（東京特許許可局, 2010, CC BY-SA 3.0）、「Ito Yokado Koiwa.jpg」（Suikotei, 2019, CC BY-SA 4.0）风格化重建，非街景</div>
     </div>
     <div id="girlAnim"></div>
   </div>
 </div>
-<div id="pause"><h2 class="gta">已暂停</h2><div id="pstats"></div><button id="resumebtn" class="btn gta">继续 ▶</button><div class="tnote" style="font-size:11px;opacity:.7;max-width:640px;text-align:center;margin-top:8px">出典：国土交通省「PLATEAU」（3D都市モデル 東京都江戸川区 2025年度）を加工して作成 · CC BY 4.0 兼容</div></div>
+<div id="pause"><h2 class="gta">已暂停</h2><div id="pstats"></div><button id="resumebtn" class="btn gta">继续 ▶</button><div class="tnote" style="font-size:11px;opacity:.7;max-width:720px;text-align:center;margin-top:8px">出典：国土交通省「PLATEAU」（3D都市モデル 東京都江戸川区 2025年度）を加工して作成 · CC BY 4.0 兼容<br>北口参考写真: Nesnad (2016) / 東京特許許可局 (2010) / Suikotei (2019) · CC BY-SA · 風格化再建</div></div>
 <div id="wasted"><div class="w1 gta">你倒下了</div><div class="w2 gta">WASTED</div></div>
 <div id="touch"><div id="joy" class="tb"><div id="joyk"></div></div><div id="tfire" class="tb">发射</div><div id="tjump" class="tb">跳</div><div id="taim" class="tb">瞄准</div></div>
 <script src="map_koiwa.js"></script>
@@ -199,9 +199,28 @@ const groundCanvas=document.createElement('canvas');groundCanvas.width=Math.ceil
   for(let i=0;i<9000;i++){g.fillStyle=Math.random()<0.5?'rgba(0,0,0,.035)':'rgba(255,255,255,.04)';g.fillRect(X0-GM+Math.random()*GW,Z0-GM+Math.random()*GDp,2+Math.random()*4,2+Math.random()*4);}
   const poly=(p)=>{g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();};
   g.fillStyle='#4a4e55';g.strokeStyle='#4a4e55';g.lineWidth=0.4;for(const r of MAP.roads){poly(r);g.fill();g.stroke();}
-  // plaza at the north exit
-  g.fillStyle='#c9ab8c';g.beginPath();g.arc(0,0,11,0,7);g.fill();g.strokeStyle='rgba(120,90,60,.35)';g.lineWidth=0.15;
-  for(let r=2;r<11;r+=1.5){g.beginPath();g.arc(0,0,r,0,7);g.stroke();}
+  // north-exit plaza: brick paving, painted band, crosswalk (open areas only; building footprints painted after)
+  {
+    const rx=MAP.rail[2],rz=MAP.rail[3],npx=-rz,npz=rx;
+    // plaza in front of the station, south of Ito-Yokado
+    g.fillStyle='#cbb392';
+    g.beginPath();
+    const corners=[[-18,14],[62,8],[58,-17],[-16,-16]];
+    g.moveTo(corners[0][0],corners[0][1]);
+    for(let i=1;i<corners.length;i++)g.lineTo(corners[i][0],corners[i][1]);
+    g.closePath();g.fill();
+    // brick joints
+    g.strokeStyle='rgba(120,90,60,.28)';g.lineWidth=0.08;
+    for(let z=-16;z<12;z+=1.0){g.beginPath();g.moveTo(-16,z);g.lineTo(60,z);g.stroke();}
+    for(let x=-16;x<60;x+=2.0){g.beginPath();g.moveTo(x,-16);g.lineTo(x,12);g.stroke();}
+    // blue painted strip near the north (IY) edge, as in the 2010 photo
+    g.fillStyle='#3a8fc4';g.globalAlpha=0.85;
+    g.beginPath();g.moveTo(-4,-15.2);g.lineTo(28,-15.2);g.lineTo(26,-12.4);g.lineTo(-6,-12.4);g.closePath();g.fill();
+    g.globalAlpha=1;
+    // zebra crossing
+    g.fillStyle='#f2eee6';
+    for(let i=0;i<8;i++){g.fillRect(8+i*2.2,-10.6,1.2,3.6);}
+  }
   g.fillStyle='#8d877c';for(const b of MAP.b){poly(b.p);g.fill();}for(const b of MAP.back){poly(b.p);g.fill();}
 }
 const groundTex=new THREE.CanvasTexture(groundCanvas);groundTex.colorSpace=THREE.SRGBColorSpace;groundTex.anisotropy=8;
@@ -251,6 +270,22 @@ const FAC=window.__FACADES;
     for(let i=0;i<hf.length;i+=3){const k=hf[i+1]*GX+hf[i],v=hf[i+2];const o=b.hf.get(k);if(o==null||v>o)b.hf.set(k,v);}
   }
 })();
+(function applyStationHf(){
+  const st=buildings.find(b=>b.kind==='station');if(!st)return;
+  st.hf=new Map();
+  const rdx=MAP.rail[2],rdz=MAP.rail[3],npx=-rdz,npz=rdx;
+  // walk from the centroid toward the origin (north-exit plaza) to the north face
+  let px=st.cx,pz=st.cz;const ux=-st.cx,uz=-st.cz,ul=Math.hypot(ux,uz)||1;
+  for(let k=0;k<240;k++){const nx=px+ux/ul*0.5,nz=pz+uz/ul*0.5;if(!st.set.has(toGZ(nz)*GX+toGX(nx)))break;px=nx;pz=nz;}
+  st.ex=px;st.ez=pz;st.npx=npx;st.npz=npz;st.rdx=rdx;st.rdz=rdz;
+  const OPEN_A=6.5,OPEN_D=5.2;
+  for(let i=0;i<st.cols.length;i+=2){
+    const gx=st.cols[i],gz=st.cols[i+1],wx=cwx(gx),wz=cwz(gz);
+    const al=(wx-px)*rdx+(wz-pz)*rdz,pe=(wx-px)*npx+(wz-pz)*npz;
+    st.hf.set(gz*GX+gx,(Math.abs(al)<OPEN_A&&pe>-OPEN_D)?0:2);
+  }
+  st.bcol=new THREE.Color(0xd6cfc4);st.shop=new THREE.Color(0xb7a894);st.roofCol=new THREE.Color(0x8a8680);
+})();
 function colFloors(b,x,z){if(b.hf){const v=b.hf.get(z*GX+x);return v||0;}return b.f;}
 function forShell(b,fn){const c=b.cols,S=b.set;
   for(let i=0;i<c.length;i+=2){const x=c[i],z=c[i+1];
@@ -260,7 +295,7 @@ function forShell(b,fn){const c=b.cols,S=b.set;
 const _cc=new THREE.Color();
 function cellColor(b,x,y,z,ring,top,out){
   if(top&&!ring){if(b.roofCol)out.copy(b.roofCol);else out.setHex(0x8b8b86);}else if(y===0&&ring)out.copy(b.shop);else out.copy(b.bcol);
-  if(b.kind==='station'&&ring&&y===2)out.setHex(0x2e9d4a);
+  if(b.kind==='station'&&ring&&y===1)out.setHex(0x4e8f82);
   if(top&&ring)out.multiplyScalar(0.86);
   out.multiplyScalar(0.93+hash3(x,y,z)*0.12);return out;}
 let TOTAL=0;
@@ -312,6 +347,7 @@ function liveAt(x,y,z){let v=gridAt(x,y,z);if(v<=-2){activate(buildings[-v-2]);v
 
 let facadeMesh=null,facadeReady=false;
 function hideFacade(b){
+  if(b.decor){for(const m of b.decor)m.visible=false;}
   if(!facadeMesh||!b.facadeRange)return;
   const p=facadeMesh.geometry.attributes.position;
   for(const [a,c] of b.facadeRange){for(let i=a;i<c;i++)p.setXYZ(i,0,-50,0);}
@@ -384,15 +420,7 @@ function updateTrains(dt){for(const t of trains){
   // the geometry starts at its origin and extends +z (local); centre it
   const L=204*(t.dir>0?1:-1);t.m.position.set(cx-RAIL.dx*L/2,RAIL.y,cz-RAIL.dz*L/2);}}
 
-// ---------- station sign ----------
-{const st=buildings.find(b=>b.kind==='station');if(st){const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d');
-  x.fillStyle='#1d6b3a';x.fillRect(0,0,512,128);x.fillStyle='#fff';x.font='bold 70px "Noto Sans CJK JP","Noto Sans CJK SC",sans-serif';x.textAlign='center';x.fillText('小岩駅',200,88);
-  x.font='bold 34px sans-serif';x.fillText('KOIWA',420,82);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(10,2.5),new THREE.MeshBasicMaterial({map:t}));
-  // walk from the station centre toward the north exit until we leave the footprint
-  let px=st.cx,pz=st.cz;const dx=-st.cx,dz=-st.cz,dl=Math.hypot(dx,dz);
-  for(let k=0;k<200;k++){const nx=px+dx/dl*0.5,nz=pz+dz/dl*0.5;if(!st.set.has(toGZ(nz)*GX+toGX(nx)))break;px=nx;pz=nz;}
-  m.position.set(px+dx/dl*0.15,Math.min(st.f*CH-2,10),pz+dz/dl*0.15);m.rotation.y=Math.atan2(dx,dz);scene.add(m);st.sign=m;}}
+// station sign + north-exit decor are built in src/station.js (after this file)
 
 // ---------- drivable road network (for traffic + police) ----------
 const DRIVE=new Uint8Array(GX*GZ);{let o=0,v=0;for(const n of MAP.drive){if(v)DRIVE.fill(1,o,o+n);o+=n;v^=1;}}
@@ -418,6 +446,291 @@ const lampMesh=new THREE.InstancedMesh(lampGeo,VCMAT,Math.max(1,lamps.length));
 lamps.forEach((l,i)=>{_m4.compose(_v.set(l[0],0,l[1]),_q.setFromAxisAngle(_v2.set(0,1,0),l[2]),_s.set(1,1,1));lampMesh.setMatrixAt(i,_m4);l.alive=true;});
 lampMesh.castShadow=true;lampMesh.frustumCulled=false;scene.add(lampMesh);
 const crateSpots=[];for(let i=0;i<lamps.length;i+=22){const l=lamps[i];crateSpots.push([l[0]-Math.sin(l[2])*1.2,l[1]-Math.cos(l[2])*1.2]);}
+// ---------- Koiwa Station north exit (stylised, procedural) ----------
+// Intact look: 2-storey shop+concourse bar under the viaduct, open above so
+// trains are visible, plus a teal canopy, sign, stairs, escalator, lift and
+// Shapo shopfront at the north exit. First hit hides this decor (hideFacade)
+// and swaps to the hf=2 (entrance hole hf=0) voxel shell. Plaza paving is
+// painted on the ground canvas; planters and the east overpass are static.
+(function buildKoiwaStation(){
+  const st=buildings.find(b=>b.kind==='station');if(!st||st.ex==null)return;
+  const rdx=st.rdx,rdz=st.rdz,npx=st.npx,npz=st.npz,EX=st.ex,EZ=st.ez;
+  const yawN=Math.atan2(npx,npz); // local +Z = toward the plaza (north)
+  const H_CON=6.0,H_CAN=4.55,CAN_W=18.4,CAN_D=7.2,CAN_T=0.38,OPEN_W=12.4,OPEN_D=5.0;
+  const TEAL=0x4e9a8c,TEAL_DK=0x3a7a70,CREAM=0xd8d1c6,CREAM_DK=0xc4b9aa,CONC=0xb9b3a8,SHOP=0xcfc6b8,FRAME=0x3f4a4d;
+  const font='"Noto Sans CJK JP","Noto Sans CJK SC","Noto Sans JP",sans-serif';
+  const decor=[];
+  const add=(m,cast=true)=>{m.castShadow=cast;m.receiveShadow=true;scene.add(m);decor.push(m);return m;};
+  const grp=new THREE.Group();grp.position.set(EX,0,EZ);grp.rotation.y=yawN;add(grp,false);
+
+  // ----- textures -----
+  function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
+    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;t.needsUpdate=true;return t;}
+  const signTex=canvasTex(1024,256,(x,w,h)=>{
+    x.fillStyle='#f4f1ea';x.fillRect(0,0,w,h);
+    // green JR stand-in (letters only, not the official mark)
+    x.fillStyle='#1a7a3c';x.fillRect(0,0,250,h);
+    x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';
+    x.font='bold 118px '+font;x.fillText('JR',125,108);
+    x.font='bold 28px '+font;x.fillText('EAST',125,200);
+    x.fillStyle='#1a1a1a';x.textAlign='left';
+    x.font='bold 92px '+font;x.fillText('小岩駅（北口）',280,108);
+    x.fillStyle='#333';x.font='bold 36px '+font;x.fillText('Koiwa Station  (North Entrance)',280,190);
+    x.strokeStyle='#1a7a3c';x.lineWidth=8;x.strokeRect(4,4,w-8,h-8);
+  });
+  const shapoTex=canvasTex(1024,512,(x,w,h)=>{
+    x.fillStyle='#d8cfc2';x.fillRect(0,0,w,h);
+    // stone tiles
+    x.strokeStyle='rgba(90,80,70,.25)';x.lineWidth=3;
+    for(let y=0;y<h;y+=42){x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke();}
+    for(let u=0;u<w;u+=64){x.beginPath();x.moveTo(u,0);x.lineTo(u,h);x.stroke();}
+    // glass doors
+    const g=x.createLinearGradient(0,80,0,h);g.addColorStop(0,'#9ec4d4');g.addColorStop(.45,'#5d7d90');g.addColorStop(1,'#3c5363');
+    x.fillStyle=g;x.fillRect(80,90,860,390);
+    x.fillStyle='rgba(255,255,255,.28)';x.beginPath();x.moveTo(80,90);x.lineTo(400,90);x.lineTo(80,280);x.fill();
+    x.fillStyle='#cfc6b8';x.fillRect(500,90,16,390);
+    x.fillRect(80,280,860,10);
+    // Shapo lettering (hand-drawn stand-in, not the official logo)
+    x.fillStyle='#5a4030';x.font='bold 92px "Palatino Linotype",Palatino,"Times New Roman",serif';
+    x.textAlign='center';x.textBaseline='middle';x.fillText('Shapo',512,200);
+    x.font='bold 28px '+font;x.fillStyle='#6a5344';x.fillText('シャポー小岩',512,268);
+  });
+  const shopStripTex=canvasTex(512,256,(x,w,h)=>{
+    x.fillStyle='#d5cdc0';x.fillRect(0,0,w,h);
+    const g=x.createLinearGradient(0,30,0,h-20);g.addColorStop(0,'#8aa8b8');g.addColorStop(1,'#4a6574');
+    x.fillStyle=g;
+    for(let i=0;i<5;i++)x.fillRect(16+i*100,36,84,180);
+    x.fillStyle='#c8bfb2';x.fillRect(0,0,w,28);x.fillRect(0,h-22,w,22);
+  });
+  shopStripTex.wrapS=THREE.RepeatWrapping;
+
+  // ----- helpers in entrance local space (X=along/right, Z=north/plaza) -----
+  function box(w,h,d,col,x,y,z,rx=0,ry=0,rz=0){
+    const m=new THREE.Mesh(B(w,h,d),new THREE.MeshLambertMaterial({color:col}));
+    m.position.set(x,y,z);if(rx||ry||rz)m.rotation.set(rx,ry,rz);
+    m.castShadow=m.receiveShadow=true;grp.add(m);return m;
+  }
+  function boxTex(w,h,d,tex,x,y,z,ry=0){
+    const mat=new THREE.MeshLambertMaterial({map:tex});
+    const m=new THREE.Mesh(B(w,h,d),mat);
+    m.position.set(x,y,z);m.rotation.y=ry;m.castShadow=m.receiveShadow=true;grp.add(m);return m;
+  }
+
+  // ----- full-length 6 m shop + concourse body, with a north-face opening -----
+  {
+    const parts=[],poly=st.poly,n=poly.length/2;
+    const mid=(ax,az,bx,bz)=>[(ax+bx)/2,(az+bz)/2];
+    const onOpening=(ax,az,bx,bz)=>{
+      const [mx,mz]=mid(ax,az,bx,bz);
+      const al=(mx-EX)*rdx+(mz-EZ)*rdz,pe=(mx-EX)*npx+(mz-EZ)*npz;
+      const elen=Math.hypot(bx-ax,bz-az);
+      const alongish=Math.abs((bx-ax)*rdx+(bz-az)*rdz)/elen;
+      return Math.abs(al)<OPEN_W*0.55 && pe> -1.2 && pe<6 && alongish>0.7 && elen>2;
+    };
+    for(let i=0;i<n;i++){
+      const ax=poly[i*2],az=poly[i*2+1],bx=poly[((i+1)%n)*2],bz=poly[((i+1)%n)*2+1];
+      const len=Math.hypot(bx-ax,bz-az);if(len<0.08)continue;
+      if(onOpening(ax,az,bx,bz))continue;
+      const yaw=Math.atan2(bx-ax,bz-az);
+      // wall 0–6 m; slightly thicker so it reads as a viaduct undercroft
+      parts.push(part(B(0.4,H_CON,len),CREAM,(ax+bx)/2,H_CON/2,(az+bz)/2,0,yaw,0));
+      // teal concourse fascia at 3–6 m on the long sides
+      const pe=((ax+bx)/2-EX)*npx+((az+bz)/2-EZ)*npz;
+      if(Math.abs(pe)>2){ // roughly the long faces
+        parts.push(part(B(0.42,1.15,len),TEAL_DK,(ax+bx)/2,4.4,(az+bz)/2,0,yaw,0));
+      }
+    }
+    // interior side walls of the opening, and a lintel / back wall
+    const half=OPEN_W/2,depth=OPEN_D;
+    // left and right jambs (in world, via local corners)
+    const jamb=(a)=>{
+      const p0=[EX+a*rdx+0*npx, EZ+a*rdz+0*npz];
+      const p1=[EX+a*rdx+(-depth)*npx, EZ+a*rdz+(-depth)*npz];
+      const len=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),yaw=Math.atan2(p1[0]-p0[0],p1[1]-p0[1]);
+      parts.push(part(B(0.35,H_CAN,len),CREAM_DK,(p0[0]+p1[0])/2,H_CAN/2,(p0[1]+p1[1])/2,0,yaw,0));
+    };
+    jamb(-half);jamb(half);
+    // back wall of the opening (inside the station), 0–6 m with a dark void opening at ground
+    const bx=EX+0*rdx+(-depth)*npx, bz=EZ+0*rdz+(-depth)*npz;
+    const byaw=Math.atan2(rdx,rdz);
+    parts.push(part(B(OPEN_W+0.4,2.2,0.3),0x2a2a2c,bx,H_CAN+1.1,bz,0,byaw,0)); // lintel / concourse above the void
+    parts.push(part(B(OPEN_W+0.4,H_CON-H_CAN,0.3),CREAM,bx,(H_CAN+H_CON)/2,bz,0,byaw,0));
+    // ceiling over the opening
+    const cx=EX+0*rdx+(-depth*0.5)*npx,cz=EZ+0*rdz+(-depth*0.5)*npz;
+    parts.push(part(B(OPEN_W+0.5,0.2,depth+0.3),0x8d8880,cx,H_CAN-0.15,cz,0,byaw,0));
+    // thin parapet along the north face above the concourse (trains still clear it)
+    // built as short segments skipping the opening
+    // darker viaduct girder along the top of the undercroft (trains run just above)
+    for(let i=0;i<n;i++){
+      const ax=poly[i*2],az=poly[i*2+1],bx=poly[((i+1)%n)*2],bz=poly[((i+1)%n)*2+1];
+      const len=Math.hypot(bx-ax,bz-az);if(len<0.08)continue;
+      const mx=(ax+bx)/2,mz=(az+bz)/2;
+      const pe=(mx-EX)*npx+(mz-EZ)*npz;
+      if(pe<1.5)continue; // north-ish long face only
+      const yaw=Math.atan2(bx-ax,bz-az);
+      parts.push(part(B(0.5,1.25,len),0x8f8a82, mx, H_CON+0.62, mz, 0,yaw,0));
+    }
+    if(parts.length){
+      const body=new THREE.Mesh(merge(parts),VCMAT);body.castShadow=body.receiveShadow=true;scene.add(body);decor.push(body);
+    }
+  }
+
+  // shop-window strip along the north face, left and right of the entrance
+  {
+    for(const [a0,a1] of [[-28,-OPEN_W/2-0.4],[OPEN_W/2+0.4,24]]){
+      const a=(a0+a1)/2,w=Math.abs(a1-a0);
+      const tex=shopStripTex.clone();tex.repeat.set(Math.max(1,w/8),1);tex.needsUpdate=true;
+      const m=new THREE.Mesh(new THREE.PlaneGeometry(w,2.7),new THREE.MeshLambertMaterial({map:tex}));
+      m.position.set(a,1.5,0.22);grp.add(m);
+    }
+  }
+
+  // ----- teal flat canopy -----
+  box(CAN_W,CAN_T,CAN_D,TEAL, 0,H_CAN-CAN_T/2, CAN_D/2-0.4);
+  box(CAN_W,0.22,CAN_D,TEAL_DK, 0,H_CAN-CAN_T-0.12, CAN_D/2-0.4); // underside lip
+  box(CAN_W,0.55,0.22,TEAL, 0,H_CAN-0.15, CAN_D-0.5); // front fascia
+  box(0.22,0.55,CAN_D,TEAL, -CAN_W/2+0.1,H_CAN-0.15, CAN_D/2-0.4);
+  box(0.22,0.55,CAN_D,TEAL,  CAN_W/2-0.1,H_CAN-0.15, CAN_D/2-0.4);
+  // columns
+  for(const a of [-CAN_W/2+1.2, -3.2, 3.2, CAN_W/2-1.2]){
+    box(0.32,H_CAN-0.2,0.32,CONC, a,(H_CAN-0.2)/2, CAN_D-0.7);
+  }
+  // pendant lights
+  for(const a of [-6,-2,2,6]){
+    const l=new THREE.Mesh(new THREE.SphereGeometry(0.12,8,8),new THREE.MeshBasicMaterial({color:0xddeecc}));
+    l.position.set(a,H_CAN-0.55,3.2);grp.add(l);
+  }
+
+  // ----- sign on the fascia (faces the plaza) -----
+  {
+    const mat=new THREE.MeshLambertMaterial({map:signTex});
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(7.6,1.15),mat);
+    sign.position.set(0,H_CAN-0.15,CAN_D-0.38);grp.add(sign);
+    st.sign=sign;
+  }
+
+  // ----- stairs (left / east when facing the entrance) -----
+  {
+    const nStep=11,w=3.3,d=0.34,rise=0.28;
+    for(let i=0;i<nStep;i++){
+      box(w,rise,d+(nStep-1-i)*d,0x8a8d90, -4.15, rise/2+i*rise, 1.15-i*d*0.15-0.2);
+    }
+    // cheek walls
+    box(0.18,nStep*rise+0.15,nStep*d+0.4,0x7a7d80, -4.15-w/2-0.1,(nStep*rise)/2, 0.6);
+    box(0.18,nStep*rise+0.15,nStep*d+0.4,0x7a7d80, -4.15+w/2+0.1,(nStep*rise)/2, 0.6);
+    // yellow safety nosing on the first step
+    box(w,0.03,0.12,0xe0c040, -4.15, rise+0.02, 1.25);
+  }
+
+  // ----- escalator (right of the stairs) -----
+  {
+    const len=5.6,ang=0.46,w=1.15;
+    const midY=Math.sin(ang)*len*0.5+0.45;
+    const midZ=1.0;
+    box(w,0.18,len,0x4a4e52, 0.85, midY, midZ, ang,0,0);
+    // handrails
+    box(0.07,0.08,len,0x1a1a1a, 0.85-w/2-0.04, midY+0.55, midZ, ang,0,0);
+    box(0.07,0.08,len,0x1a1a1a, 0.85+w/2+0.04, midY+0.55, midZ, ang,0,0);
+    box(0.05,0.7,0.05,FRAME, 0.85-w/2-0.04, 0.7, midZ+Math.cos(ang)*len*0.35);
+    box(0.05,0.7,0.05,FRAME, 0.85+w/2+0.04, 0.7, midZ+Math.cos(ang)*len*0.35);
+    // side skirts
+    box(0.06,0.45,len,0x2e3236, 0.85-w/2, midY+0.2, midZ, ang,0,0);
+    box(0.06,0.45,len,0x2e3236, 0.85+w/2, midY+0.2, midZ, ang,0,0);
+  }
+
+  // ----- glass lift shaft (further right) -----
+  {
+    const lx=3.35,ly=5.2,lz=2.15,ld=1.9;
+    const glass=new THREE.Mesh(B(lx-0.08,ly-0.2,ld-0.08),new THREE.MeshLambertMaterial({color:0x8eb8c8,transparent:true,opacity:0.42,depthWrite:false}));
+    glass.position.set(lz,ly/2,1.55);grp.add(glass);
+    // teal frame
+    const fw=0.08;
+    for(const [sx,sy,sz,x,y,z] of [
+      [fw,ly,fw, lz-lx/2,ly/2,1.55-ld/2],[fw,ly,fw, lz+lx/2,ly/2,1.55-ld/2],
+      [fw,ly,fw, lz-lx/2,ly/2,1.55+ld/2],[fw,ly,fw, lz+lx/2,ly/2,1.55+ld/2],
+      [lx,fw,fw, lz,ly-0.05,1.55-ld/2],[lx,fw,fw, lz,ly-0.05,1.55+ld/2],
+      [fw,fw,ld, lz-lx/2,ly-0.05,1.55],[fw,fw,ld, lz+lx/2,ly-0.05,1.55],
+      [lx,0.15,ld, lz,0.08,1.55],
+    ])box(sx,sy,sz,TEAL_DK,x,y,z);
+    // cap
+    box(lx+0.2,0.25,ld+0.2,TEAL, lz,ly+0.1,1.55);
+  }
+
+  // ----- Shapo shopfront to the right of the lift -----
+  {
+    const w=6.4,h=3.2,d=0.35;
+    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({map:shapoTex}));
+    m.position.set(8.4,h/2,0.25);m.castShadow=m.receiveShadow=true;grp.add(m);
+    // a bit of stone return
+    box(0.3,h,1.6,SHOP, 8.4+w/2,h/2,0.8);
+  }
+  // a smaller shop bay to the left of the stairs, for balance
+  {
+    const w=4.2,h=3.0;
+    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.28),new THREE.MeshLambertMaterial({map:shopStripTex}));
+    m.position.set(-8.2,h/2,0.22);m.castShadow=m.receiveShadow=true;grp.add(m);
+  }
+
+  hideLOD(st);
+  st.decor=decor;
+
+  // skip trees that would sit inside the canopy / opening
+  if(typeof trees!=='undefined'&&treeMesh){
+    trees.forEach((t,i)=>{
+      const al=(t[0]-EX)*rdx+(t[1]-EZ)*rdz,pe=(t[0]-EX)*npx+(t[1]-EZ)*npz;
+      if(Math.abs(al)<CAN_W*0.55&&pe>-2&&pe<CAN_D+2){t.alive=false;treeMesh.setMatrixAt(i,ZEROM);}
+    });
+    treeMesh.instanceMatrix.needsUpdate=true;
+  }
+})();
+
+// ---------- plaza planters + east pedestrian overpass (static, not part of station destruction) ----------
+(function buildPlazaExtras(){
+  const st=buildings.find(b=>b.kind==='station');
+  const rdx=MAP.rail[2],rdz=MAP.rail[3],npx=-rdz,npz=rdx;
+  const EX=st?st.ex:38,EZ=st?st.ez:13;
+  const W=(a,y,n)=>new THREE.Vector3(EX+a*rdx+n*npx,y,EZ+a*rdz+n*npz);
+
+  function planter(a,n,r=1.35){
+    const p=W(a,0,n);
+    const parts=[
+      part(new THREE.CylinderGeometry(r,r*1.05,0.45,12),0xa89880, 0,0.22,0),
+      part(new THREE.CylinderGeometry(r*0.85,r*0.85,0.12,12),0x4a3a28, 0,0.46,0),
+      part(new THREE.IcosahedronGeometry(0.7,0),0x4f8a3e, 0,1.05,0),
+      part(new THREE.IcosahedronGeometry(0.45,0),0x68a052, 0.25,1.35,0.15),
+    ];
+    const m=new THREE.Mesh(merge(parts),new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}));
+    m.position.copy(p);m.castShadow=m.receiveShadow=true;scene.add(m);
+  }
+  // flower-island stand-ins, in the plaza between the entrance and Ito-Yokado
+  planter(-6, 14.5, 1.5);
+  planter(10, 18.0, 1.15);
+  planter(-16, 20.0, 1.05);
+
+  // east pedestrian overpass (green underside, white columns) — 2019 plaza photo, right side
+  {
+    const parts=[];
+    // deck runs roughly north–south on the east side of the plaza
+    // east of the entrance (negative along = east when facing the station), running into the plaza toward IY
+    const a0=-18, a1=-15.2, n0=3.5, n1=24, y=5.1, wid=4.2, thk=0.35;
+    const p0=W(a0,y,n0), p1=W(a1,y,n1);
+    const dx=p1.x-p0.x,dz=p1.z-p0.z,len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz);
+    const mx=(p0.x+p1.x)/2,mz=(p0.z+p1.z)/2;
+    parts.push(part(B(wid,thk,len),0xdde4e2, mx,y,mz, 0,yaw,0));
+    parts.push(part(B(wid,0.12,len),0x4e9a8c, mx,y-thk/2-0.06,mz, 0,yaw,0)); // green underside
+    parts.push(part(B(wid,0.28,0.2),0x4e9a8c, mx,y+0.15,mz, 0,yaw,0)); // thin fascia at mid — actually two ends
+    // fascia along the long edges
+    parts.push(part(B(0.12,0.45,len),0x4e9a8c, mx+Math.cos(yaw)*wid/2,y+0.1,mz-Math.sin(yaw)*wid/2, 0,yaw,0));
+    parts.push(part(B(0.12,0.45,len),0x4e9a8c, mx-Math.cos(yaw)*wid/2,y+0.1,mz+Math.sin(yaw)*wid/2, 0,yaw,0));
+    // white columns
+    const colY=y/2;
+    for(const t of [0.12,0.5,0.88]){
+      const x=p0.x+dx*t,z=p0.z+dz*t;
+      parts.push(part(B(0.55,y,0.55),0xeceff1, x,colY,z));
+    }
+    const m=new THREE.Mesh(merge(parts),VCMAT);m.castShadow=m.receiveShadow=true;scene.add(m);
+  }
+})();
 // ---------- particles ----------
 class PSys{
   constructor(max,mat,geo){this.max=max;this.mesh=new THREE.InstancedMesh(geo,mat,max);
