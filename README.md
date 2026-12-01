@@ -46,3 +46,7 @@ Touch devices get a basic joystick, look-drag, and fire/jump/aim buttons.
 - Tests: `test.py` (Playwright, swiftshader; it steps the simulation deterministically with `__game.step`). Screenshots are in `shots/`.
 
 Map credit (also shown in-game): 国土交通省 PLATEAU（3D都市モデル 東京都江戸川区 2025年度）を加工して作成 · © OpenStreetMap contributors (位置参考).
+
+## 角色原稿
+
+![角色原稿](art/original.jpg)
