@@ -1,5 +1,8 @@
 # 木偶少女：火箭狂潮 · Rocket Girl (v0.2 prototype)
 
+![炸楼](docs/screenshot_collapse.png)
+![北口广场](docs/screenshot_station.png)
+
 A GTA-style third-person sandbox in the browser. You play a little wooden toy girl with a rocket launcher, and you can blow up a real-layout city: the area around the north exit of 小岩站 (Koiwa Station), the 西小岩 neighbourhood to the north, and the streets between them.
 
 ## Run
