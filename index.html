@@ -63,6 +63,7 @@ canvas#gl.wasted{filter:grayscale(1) contrast(1.1) brightness(.8)}
 #pause,#wasted{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:20px}
 #pause{background:rgba(0,0,0,.55);color:#fff}
 #pause .btn{align-self:center}
+#pausebtns{display:flex;flex-direction:column;align-items:center;gap:14px}
 #pause h2{font-size:56px;-webkit-text-stroke:2px #000;text-shadow:4px 4px 0 #000}
 #pstats{font-size:18px;line-height:1.8;text-align:center}
 #wasted{pointer-events:none}
@@ -114,7 +115,7 @@ canvas#gl.wasted{filter:grayscale(1) contrast(1.1) brightness(.8)}
     <div id="girlAnim"></div>
   </div>
 </div>
-<div id="pause"><h2 class="gta">已暂停</h2><div id="pstats"></div><button id="resumebtn" class="btn gta">继续 ▶</button><div class="tnote" style="font-size:11px;opacity:.7;max-width:720px;text-align:center;margin-top:8px">出典：国土交通省「PLATEAU」（3D都市モデル 東京都江戸川区 2025年度）を加工して作成 · CC BY 4.0 兼容<br>北口参考写真: Nesnad (2016) / 東京特許許可局 (2010) / Suikotei (2019) · CC BY-SA · 風格化再建</div></div>
+<div id="pause"><h2 class="gta">已暂停</h2><div id="pstats"></div><div id="pausebtns"><button id="resumebtn" class="btn gta">继续 ▶</button><button type="button" id="restartbtn" class="btn gta">重新开始</button></div><div class="tnote" style="font-size:11px;opacity:.7;max-width:720px;text-align:center;margin-top:8px">出典：国土交通省「PLATEAU」（3D都市モデル 東京都江戸川区 2025年度）を加工して作成 · CC BY 4.0 兼容<br>北口参考写真: Nesnad (2016) / 東京特許許可局 (2010) / Suikotei (2019) · CC BY-SA · 風格化再建</div></div>
 <div id="wasted"><div class="w1 gta">你倒下了</div><div class="w2 gta">WASTED</div></div>
 <div id="touch"><div id="joy" class="tb"><div id="joyk"></div></div><div id="tfire" class="tb">发射</div><div id="tjump" class="tb">跳</div><div id="taim" class="tb">瞄准</div></div>
 <script src="map_koiwa.js"></script>
@@ -140,7 +141,11 @@ const toGX=x=>Math.floor((x-X0)/CS),toGZ=z=>Math.floor((z-Z0)/CS),toGY=y=>Math.f
 function cellAtWorld(x,y,z){return gridAt(toGX(x),toGY(y),toGZ(z));}
 const solid=(x,y,z)=>cellAtWorld(x,y,z)!==-1;
 const cwx=g=>X0+(g+0.5)*CS,cwz=g=>Z0+(g+0.5)*CS;
-const groundH=()=>0;
+const _floorFns=[],_wallFns=[];
+function addFloorFn(fn){_floorFns.push(fn);}
+function addWallFn(fn){_wallFns.push(fn);}
+const STEP_UP=0.55;
+function groundH(x=0,z=0,y=1e9){let h=0;const cap=y+STEP_UP;for(const f of _floorFns){const v=f(x,z);if(v>h&&v<=cap)h=v;}return h;}
 // ---------- renderer ----------
 const canvas=document.getElementById('gl');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
@@ -278,11 +283,14 @@ const FAC=window.__FACADES;
   let px=st.cx,pz=st.cz;const ux=-st.cx,uz=-st.cz,ul=Math.hypot(ux,uz)||1;
   for(let k=0;k<240;k++){const nx=px+ux/ul*0.5,nz=pz+uz/ul*0.5;if(!st.set.has(toGZ(nz)*GX+toGX(nx)))break;px=nx;pz=nz;}
   st.ex=px;st.ez=pz;st.npx=npx;st.npz=npz;st.rdx=rdx;st.rdz=rdz;
-  const OPEN_A=6.5,OPEN_D=5.2;
+  const OPEN_A=7.2,OPEN_D=5.2;
   for(let i=0;i<st.cols.length;i+=2){
     const gx=st.cols[i],gz=st.cols[i+1],wx=cwx(gx),wz=cwz(gz);
     const al=(wx-px)*rdx+(wz-pz)*rdz,pe=(wx-px)*npx+(wz-pz)*npz;
-    st.hf.set(gz*GX+gx,(Math.abs(al)<OPEN_A&&pe>-OPEN_D)?0:2);
+    const opening=Math.abs(al)<OPEN_A&&pe>-OPEN_D;
+    const ring=!st.set.has(gz*GX+gx+1)||!st.set.has(gz*GX+gx-1)||!st.set.has((gz+1)*GX+gx)||!st.set.has((gz-1)*GX+gx);
+    // Hollow interior so 2F is walkable; only the exterior ring stays a 6 m voxel wall.
+    st.hf.set(gz*GX+gx,(!opening&&ring)?2:0);
   }
   st.bcol=new THREE.Color(0xd6cfc4);st.shop=new THREE.Color(0xb7a894);st.roofCol=new THREE.Color(0x8a8680);
 })();
@@ -448,15 +456,16 @@ lampMesh.castShadow=true;lampMesh.frustumCulled=false;scene.add(lampMesh);
 const crateSpots=[];for(let i=0;i<lamps.length;i+=22){const l=lamps[i];crateSpots.push([l[0]-Math.sin(l[2])*1.2,l[1]-Math.cos(l[2])*1.2]);}
 // ---------- Koiwa Station north exit (stylised, procedural) ----------
 // Intact look: 2-storey shop+concourse bar under the viaduct, open above so
-// trains are visible, plus a teal canopy, sign, stairs, escalator, lift and
-// Shapo shopfront at the north exit. First hit hides this decor (hideFacade)
-// and swaps to the hf=2 (entrance hole hf=0) voxel shell. Plaza paving is
-// painted on the ground canvas; planters and the east overpass are static.
+// trains are visible, plus a teal canopy, sign, walkable stairs/escalator, lift
+// and Shapo shopfront at the north exit. 2F is a Shapo shopping concourse;
+// 3F is a north deck beside the tracks. First hit hides this decor (hideFacade),
+// disables walkable floors/walls, and swaps to a hollow hf=2 voxel ring.
+// Plaza paving is on the ground canvas; planters and the east overpass are static.
 (function buildKoiwaStation(){
   const st=buildings.find(b=>b.kind==='station');if(!st||st.ex==null)return;
   const rdx=st.rdx,rdz=st.rdz,npx=st.npx,npz=st.npz,EX=st.ex,EZ=st.ez;
   const yawN=Math.atan2(npx,npz); // local +Z = toward the plaza (north)
-  const H_CON=6.0,H_CAN=4.55,CAN_W=18.4,CAN_D=7.2,CAN_T=0.38,OPEN_W=12.4,OPEN_D=5.0;
+  const H_CON=6.0,H_CAN=4.55,CAN_W=18.4,CAN_D=7.2,CAN_T=0.38,OPEN_W=14.4,OPEN_D=5.0;
   const TEAL=0x4e9a8c,TEAL_DK=0x3a7a70,CREAM=0xd8d1c6,CREAM_DK=0xc4b9aa,CONC=0xb9b3a8,SHOP=0xcfc6b8,FRAME=0x3f4a4d;
   const font='"Noto Sans CJK JP","Noto Sans CJK SC","Noto Sans JP",sans-serif';
   const decor=[];
@@ -515,29 +524,43 @@ const crateSpots=[];for(let i=0;i<lamps.length;i+=22){const l=lamps[i];crateSpot
     const m=new THREE.Mesh(B(w,h,d),mat);
     m.position.set(x,y,z);m.rotation.y=ry;m.castShadow=m.receiveShadow=true;grp.add(m);return m;
   }
+  const toW=(al,pe)=>[EX+al*rdx+pe*npx, EZ+al*rdz+pe*npz];
+  // Long north-face edges span well past the entrance; cut a gap at the opening
+  // instead of keeping or dropping the whole 70 m run.
+  function edgeSegs(ax,az,bx,bz){
+    const la=(ax-EX)*rdx+(az-EZ)*rdz, pa=(ax-EX)*npx+(az-EZ)*npz;
+    const lb=(bx-EX)*rdx+(bz-EZ)*rdz, pb=(bx-EX)*npx+(bz-EZ)*npz;
+    const half=OPEN_W/2, out=[];
+    const push=(a0,p0,a1,p1)=>{if(Math.hypot(a1-a0,p1-p0)>0.08)out.push([a0,p0,a1,p1]);};
+    const peLo=Math.min(pa,pb), peHi=Math.max(pa,pb), alLo=Math.min(la,lb), alHi=Math.max(la,lb);
+    const crosses=peLo<1 && peHi>-3 && alLo<half && alHi>-half && Math.abs(pb-pa)<3;
+    if(crosses){
+      const t=a=>pa+(pb-pa)*((a-la)/((lb-la)||1e-9));
+      const pts=[alLo];
+      if(alLo<-half && alHi>-half)pts.push(-half);
+      if(alLo< half && alHi> half)pts.push( half);
+      pts.push(alHi);
+      for(let i=0;i<pts.length-1;i++){
+        const a0=pts[i],a1=pts[i+1],mid=(a0+a1)/2;
+        if(mid>-half&&mid<half)continue;
+        push(a0,t(a0),a1,t(a1));
+      }
+    }else push(la,pa,lb,pb);
+    return out;
+  }
 
   // ----- full-length 6 m shop + concourse body, with a north-face opening -----
   {
     const parts=[],poly=st.poly,n=poly.length/2;
-    const mid=(ax,az,bx,bz)=>[(ax+bx)/2,(az+bz)/2];
-    const onOpening=(ax,az,bx,bz)=>{
-      const [mx,mz]=mid(ax,az,bx,bz);
-      const al=(mx-EX)*rdx+(mz-EZ)*rdz,pe=(mx-EX)*npx+(mz-EZ)*npz;
-      const elen=Math.hypot(bx-ax,bz-az);
-      const alongish=Math.abs((bx-ax)*rdx+(bz-az)*rdz)/elen;
-      return Math.abs(al)<OPEN_W*0.55 && pe> -1.2 && pe<6 && alongish>0.7 && elen>2;
-    };
     for(let i=0;i<n;i++){
       const ax=poly[i*2],az=poly[i*2+1],bx=poly[((i+1)%n)*2],bz=poly[((i+1)%n)*2+1];
-      const len=Math.hypot(bx-ax,bz-az);if(len<0.08)continue;
-      if(onOpening(ax,az,bx,bz))continue;
-      const yaw=Math.atan2(bx-ax,bz-az);
-      // wall 0–6 m; slightly thicker so it reads as a viaduct undercroft
-      parts.push(part(B(0.4,H_CON,len),CREAM,(ax+bx)/2,H_CON/2,(az+bz)/2,0,yaw,0));
-      // teal concourse fascia at 3–6 m on the long sides
-      const pe=((ax+bx)/2-EX)*npx+((az+bz)/2-EZ)*npz;
-      if(Math.abs(pe)>2){ // roughly the long faces
-        parts.push(part(B(0.42,1.15,len),TEAL_DK,(ax+bx)/2,4.4,(az+bz)/2,0,yaw,0));
+      if(Math.hypot(bx-ax,bz-az)<0.08)continue;
+      for(const [la,pa,lb,pb] of edgeSegs(ax,az,bx,bz)){
+        const [wax,waz]=toW(la,pa),[wbx,wbz]=toW(lb,pb);
+        const len=Math.hypot(wbx-wax,wbz-waz);if(len<0.08)continue;
+        const yaw=Math.atan2(wbx-wax,wbz-waz);
+        parts.push(part(B(0.4,H_CON,len),CREAM,(wax+wbx)/2,H_CON/2,(waz+wbz)/2,0,yaw,0));
+        if(Math.abs((pa+pb)/2)>2)parts.push(part(B(0.42,1.15,len),TEAL_DK,(wax+wbx)/2,4.4,(waz+wbz)/2,0,yaw,0));
       }
     }
     // interior side walls of the opening, and a lintel / back wall
@@ -550,14 +573,8 @@ const crateSpots=[];for(let i=0;i<lamps.length;i+=22){const l=lamps[i];crateSpot
       parts.push(part(B(0.35,H_CAN,len),CREAM_DK,(p0[0]+p1[0])/2,H_CAN/2,(p0[1]+p1[1])/2,0,yaw,0));
     };
     jamb(-half);jamb(half);
-    // back wall of the opening (inside the station), 0–6 m with a dark void opening at ground
-    const bx=EX+0*rdx+(-depth)*npx, bz=EZ+0*rdz+(-depth)*npz;
+    // no back wall / lintel: the opening leads into the walkable 2F concourse
     const byaw=Math.atan2(rdx,rdz);
-    parts.push(part(B(OPEN_W+0.4,2.2,0.3),0x2a2a2c,bx,H_CAN+1.1,bz,0,byaw,0)); // lintel / concourse above the void
-    parts.push(part(B(OPEN_W+0.4,H_CON-H_CAN,0.3),CREAM,bx,(H_CAN+H_CON)/2,bz,0,byaw,0));
-    // ceiling over the opening
-    const cx=EX+0*rdx+(-depth*0.5)*npx,cz=EZ+0*rdz+(-depth*0.5)*npz;
-    parts.push(part(B(OPEN_W+0.5,0.2,depth+0.3),0x8d8880,cx,H_CAN-0.15,cz,0,byaw,0));
     // thin parapet along the north face above the concourse (trains still clear it)
     // built as short segments skipping the opening
     // darker viaduct girder along the top of the undercroft (trains run just above)
@@ -609,41 +626,43 @@ const crateSpots=[];for(let i=0;i<lamps.length;i+=22){const l=lamps[i];crateSpot
     st.sign=sign;
   }
 
-  // ----- stairs (left / east when facing the entrance) -----
-  {
-    const nStep=11,w=3.3,d=0.34,rise=0.28;
-    for(let i=0;i<nStep;i++){
-      box(w,rise,d+(nStep-1-i)*d,0x8a8d90, -4.15, rise/2+i*rise, 1.15-i*d*0.15-0.2);
+  // ----- walkable circulation (local X=along, Z=north/plaza, Y=up) -----
+  const Y2=3.6,Y3=8.15;
+  const F2A0=-42,F2A1=42,F2P0=-11.0,F2P1=-1.50;
+  const F3A0=-12,F3A1=12,F3P0=0.55,F3P1=3.55;
+  const S1={a0:-3.95,a1:-1.15,p0:2.50,p1:-3.90,y0:0,y1:Y2,steps:18};
+  const ES={a0: 0.15,a1: 1.50,p0:2.50,p1:-3.90,y0:0,y1:Y2,steps:0};
+  const S2={a0:-6.85,a1:-5.10,p0:-4.00,p1: 2.20,y0:Y2,y1:Y3,steps:20};
+  st.Y2=Y2;st.Y3=Y3;
+  st.toWorld=(al,pe)=>({x:EX+al*rdx+pe*npx,z:EZ+al*rdz+pe*npz});
+
+  function buildFlight(s,col=0x8a8d90){
+    const w=s.a1-s.a0,a=(s.a0+s.a1)/2,run=s.p1-s.p0,rise=s.y1-s.y0;
+    const midY=(s.y0+s.y1)/2,midP=(s.p0+s.p1)/2,span=Math.abs(run);
+    if(s.steps>0){
+      const n=s.steps,td=run/n,rh=rise/n;
+      for(let i=0;i<n;i++)box(w,Math.abs(rh),Math.abs(td)+0.01,col, a,s.y0+rh*(i+1)-rh/2,s.p0+td*(i+0.5));
+      box(w,0.03,0.12,0xe0c040, a,s.y0+Math.abs(rh)+0.02,s.p0+td*0.5);
+    }else{
+      const len=Math.hypot(run,rise),ang=Math.atan2(rise,-run);
+      box(w,0.16,len,0x4a4e52, a,midY,midP, ang,0,0);
+      box(0.07,0.08,len,0x1a1a1a, s.a0-0.06,midY+0.55,midP, ang,0,0);
+      box(0.07,0.08,len,0x1a1a1a, s.a1+0.06,midY+0.55,midP, ang,0,0);
+      box(0.06,0.45,len,0x2e3236, s.a0,midY+0.22,midP, ang,0,0);
+      box(0.06,0.45,len,0x2e3236, s.a1,midY+0.22,midP, ang,0,0);
     }
-    // cheek walls
-    box(0.18,nStep*rise+0.15,nStep*d+0.4,0x7a7d80, -4.15-w/2-0.1,(nStep*rise)/2, 0.6);
-    box(0.18,nStep*rise+0.15,nStep*d+0.4,0x7a7d80, -4.15+w/2+0.1,(nStep*rise)/2, 0.6);
-    // yellow safety nosing on the first step
-    box(w,0.03,0.12,0xe0c040, -4.15, rise+0.02, 1.25);
+    box(0.14,Math.abs(rise)+0.25,span+0.2,0x7a7d80, s.a0-0.1,midY,midP);
+    box(0.14,Math.abs(rise)+0.25,span+0.2,0x7a7d80, s.a1+0.1,midY,midP);
   }
+  buildFlight(S1);
+  buildFlight(ES);
+  buildFlight(S2,0x8d9094);
 
-  // ----- escalator (right of the stairs) -----
+  // ----- glass lift shaft (right of the escalator, plaza side) -----
   {
-    const len=5.6,ang=0.46,w=1.15;
-    const midY=Math.sin(ang)*len*0.5+0.45;
-    const midZ=1.0;
-    box(w,0.18,len,0x4a4e52, 0.85, midY, midZ, ang,0,0);
-    // handrails
-    box(0.07,0.08,len,0x1a1a1a, 0.85-w/2-0.04, midY+0.55, midZ, ang,0,0);
-    box(0.07,0.08,len,0x1a1a1a, 0.85+w/2+0.04, midY+0.55, midZ, ang,0,0);
-    box(0.05,0.7,0.05,FRAME, 0.85-w/2-0.04, 0.7, midZ+Math.cos(ang)*len*0.35);
-    box(0.05,0.7,0.05,FRAME, 0.85+w/2+0.04, 0.7, midZ+Math.cos(ang)*len*0.35);
-    // side skirts
-    box(0.06,0.45,len,0x2e3236, 0.85-w/2, midY+0.2, midZ, ang,0,0);
-    box(0.06,0.45,len,0x2e3236, 0.85+w/2, midY+0.2, midZ, ang,0,0);
-  }
-
-  // ----- glass lift shaft (further right) -----
-  {
-    const lx=3.35,ly=5.2,lz=2.15,ld=1.9;
+    const lx=2.2,ly=5.2,lz=3.7,ld=1.9;
     const glass=new THREE.Mesh(B(lx-0.08,ly-0.2,ld-0.08),new THREE.MeshLambertMaterial({color:0x8eb8c8,transparent:true,opacity:0.42,depthWrite:false}));
     glass.position.set(lz,ly/2,1.55);grp.add(glass);
-    // teal frame
     const fw=0.08;
     for(const [sx,sy,sz,x,y,z] of [
       [fw,ly,fw, lz-lx/2,ly/2,1.55-ld/2],[fw,ly,fw, lz+lx/2,ly/2,1.55-ld/2],
@@ -652,7 +671,6 @@ const crateSpots=[];for(let i=0;i<lamps.length;i+=22){const l=lamps[i];crateSpot
       [fw,fw,ld, lz-lx/2,ly-0.05,1.55],[fw,fw,ld, lz+lx/2,ly-0.05,1.55],
       [lx,0.15,ld, lz,0.08,1.55],
     ])box(sx,sy,sz,TEAL_DK,x,y,z);
-    // cap
     box(lx+0.2,0.25,ld+0.2,TEAL, lz,ly+0.1,1.55);
   }
 
@@ -669,6 +687,160 @@ const crateSpots=[];for(let i=0;i<lamps.length;i+=22){const l=lamps[i];crateSpot
     const w=4.2,h=3.0;
     const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.28),new THREE.MeshLambertMaterial({map:shopStripTex}));
     m.position.set(-8.2,h/2,0.22);m.castShadow=m.receiveShadow=true;grp.add(m);
+  }
+
+
+  // ----- 2F Shapo concourse (walkable corridor + shopfronts + lights) -----
+  {
+    const floorTex=canvasTex(512,512,(x,w,h)=>{
+      x.fillStyle='#d8cfc0';x.fillRect(0,0,w,h);
+      x.strokeStyle='rgba(90,70,50,.28)';x.lineWidth=2;
+      for(let i=0;i<=16;i++){
+        x.beginPath();x.moveTo(i*w/16,0);x.lineTo(i*w/16,h);x.stroke();
+        x.beginPath();x.moveTo(0,i*h/16);x.lineTo(w,i*h/16);x.stroke();
+      }
+      x.fillStyle='rgba(180,60,60,.2)';x.fillRect(0,h*0.46,w,h*0.08);
+    });
+    floorTex.wrapS=floorTex.wrapT=THREE.RepeatWrapping;
+    floorTex.repeat.set((F2A1-F2A0)/4,(F2P1-F2P0)/4);
+    const fw=F2A1-F2A0,fd=F2P1-F2P0,fx=(F2A0+F2A1)/2,fz=(F2P0+F2P1)/2;
+    const fl=new THREE.Mesh(B(fw,0.1,fd),new THREE.MeshLambertMaterial({map:floorTex}));
+    fl.position.set(fx,Y2-0.05,fz);fl.receiveShadow=true;fl.castShadow=false;grp.add(fl);
+
+    const CY=6.32;
+    const ceilBox=(a0,a1,p0,p1)=>box(a1-a0,0.08,p1-p0,0xb8b0a4,(a0+a1)/2,CY,(p0+p1)/2);
+    ceilBox(F2A0,F2A1,F2P0,-7.2);
+    ceilBox(F2A0,F2A1,-3.6,F2P1);
+    let ca=F2A0;
+    for(const [h0,h1] of [[-34,-26],[-14,-6],[6,14],[26,34]]){
+      if(h0>ca+0.5)ceilBox(ca,h0,-7.2,-3.6);
+      ca=h1;
+    }
+    if(ca<F2A1-0.5)ceilBox(ca,F2A1,-7.2,-3.6);
+
+    const shopNames=['ベーカリー','カフェ','書店','花屋','雑貨','弁当','薬局','ファッション'];
+    const shopTexes=shopNames.map(name=>canvasTex(512,256,(x,w,h)=>{
+      x.fillStyle='#e6dfd4';x.fillRect(0,0,w,h);
+      const g=x.createLinearGradient(0,40,0,h-30);g.addColorStop(0,'#9ec0d0');g.addColorStop(1,'#4a6674');
+      x.fillStyle=g;x.fillRect(20,50,w-40,h-90);
+      x.fillStyle='rgba(255,255,255,.25)';x.fillRect(20,50,w*0.35,80);
+      x.fillStyle='#5a4030';x.fillRect(0,0,w,44);
+      x.fillStyle='#f4efe6';x.font='bold 36px '+font;x.textAlign='center';x.textBaseline='middle';
+      x.fillText(name,w/2,22);
+      x.fillStyle='#c8bfb2';x.fillRect(0,h-24,w,24);
+    }));
+    const shopD=1.45,shopH=2.65,shopZ=F2P0+shopD/2,bay=10,gap=0.4;
+    let si=0;
+    for(let a=F2A0+0.4;a+bay<=F2A1-0.4;a+=bay+gap,si++){
+      box(bay,shopH,shopD,0xcfc6b8, a+bay/2,Y2+shopH/2,shopZ);
+      const pl=new THREE.Mesh(new THREE.PlaneGeometry(bay-0.15,shopH-0.2),new THREE.MeshBasicMaterial({map:shopTexes[si%shopTexes.length]}));
+      pl.position.set(a+bay/2,Y2+shopH/2,shopZ+shopD/2+0.01);grp.add(pl);
+    }
+    // a few simple pillars down the corridor
+    for(let a=F2A0+8;a<F2A1;a+=12)box(0.38,2.7,0.38,CREAM_DK, a,Y2+1.35,-5.95);
+
+    const hang=canvasTex(1024,256,(x,w,h)=>{
+      x.fillStyle='#6a1c28';x.fillRect(0,0,w,h);
+      x.strokeStyle='#f4e6c8';x.lineWidth=10;x.strokeRect(8,8,w-16,h-16);
+      x.fillStyle='#f4e6c8';x.textAlign='center';x.textBaseline='middle';
+      x.font='bold 108px "Palatino Linotype",Palatino,"Times New Roman",serif';
+      x.fillText('Shapo',w/2,h*0.38);
+      x.font='bold 42px '+font;x.fillText('シャポー小岩',w/2,h*0.78);
+    });
+    const hangMat=new THREE.MeshBasicMaterial({map:hang,side:THREE.DoubleSide});
+    const hs=new THREE.Mesh(new THREE.PlaneGeometry(6.5,1.5),hangMat);
+    hs.position.set(0,Y2+2.35,-5.2);hs.rotation.y=Math.PI/2;grp.add(hs);
+    const hs2=new THREE.Mesh(new THREE.PlaneGeometry(6.5,1.5),hangMat);
+    hs2.position.set(0,Y2+2.35,-5.2);grp.add(hs2);
+
+    for(let a=F2A0+6;a<F2A1;a+=8){
+      const l=new THREE.Mesh(B(1.6,0.08,0.5),new THREE.MeshBasicMaterial({color:0xfff2d0}));
+      l.position.set(a,CY-0.12,-5.2);grp.add(l);
+    }
+  }
+
+  // ----- 3F north viewing deck (beside the tracks, above the canopy) -----
+  {
+    const aw=F3A1-F3A0,pw=F3P1-F3P0,ax=(F3A0+F3A1)/2,pz=(F3P0+F3P1)/2;
+    box(aw,0.12,pw,0x9a958c, ax,Y3-0.06,pz);
+    const rh=1.0,rw=0.08;
+    box(aw,rh,rw,TEAL_DK, ax,Y3+rh/2,F3P1);
+    box(aw,rh,rw,TEAL_DK, ax,Y3+rh/2,F3P0);
+    box(rw,rh,pw,TEAL_DK, F3A0,Y3+rh/2,pz);
+    box(rw,rh,pw,TEAL_DK, F3A1,Y3+rh/2,pz);
+    for(const a of [-10,-4,4,10])box(0.2,Y3-H_CAN,0.2,CONC, a,(Y3+H_CAN)/2,pz);
+  }
+
+  // ----- walkable floors + wall AABBs (disabled once the station is destroyed) -----
+  {
+    const walls=[];
+    const wall=(a0,a1,p0,p1,y0,y1)=>{walls.push({a0,a1,p0,p1,y0,y1});};
+    const poly=st.poly,n=poly.length/2;
+    for(let i=0;i<n;i++){
+      const ax=poly[i*2],az=poly[i*2+1],bx=poly[((i+1)%n)*2],bz=poly[((i+1)%n)*2+1];
+      if(Math.hypot(bx-ax,bz-az)<0.08)continue;
+      for(const [la,pa,lb,pb] of edgeSegs(ax,az,bx,bz)){
+        const th=0.28;
+        wall(Math.min(la,lb)-th,Math.max(la,lb)+th,Math.min(pa,pb)-th,Math.max(pa,pb)+th,0,H_CON);
+      }
+    }
+    const half=OPEN_W/2,depth=OPEN_D;
+    wall(-half-0.2,-half+0.2,-depth,0.35,0,H_CAN);
+    wall( half-0.2, half+0.2,-depth,0.35,0,H_CAN);
+    const cheek=(s,pad,y0)=>{
+      const p0=Math.min(s.p0,s.p1),p1=Math.max(s.p0,s.p1);
+      wall(s.a0-pad,s.a0,p0,p1,y0,s.y1+0.15);
+      wall(s.a1,s.a1+pad,p0,p1,y0,s.y1+0.15);
+    };
+    cheek(S1,0.18,0);cheek(ES,0.12,0);cheek(S2,0.16,Y2);
+    const gaps=[[S2.a0,S2.a1],[S1.a0,S1.a1],[ES.a0,ES.a1]];
+    let segs=[[F2A0,F2A1]];
+    for(const [g0,g1] of gaps){
+      const next=[];
+      for(const [u,v] of segs){
+        if(g1<=u||g0>=v){next.push([u,v]);continue;}
+        if(g0>u)next.push([u,g0]);
+        if(g1<v)next.push([g1,v]);
+      }
+      segs=next;
+    }
+    for(const [u,v] of segs)if(v-u>0.4)wall(u,v,F2P1-0.12,F2P1+0.12,Y2,Y2+1.05);
+    wall(F2A0,F2A1,F2P0-0.05,F2P0+1.5,Y2,Y2+2.7);
+    wall(F2A0-0.2,F2A0+0.2,F2P0,F2P1,Y2,Y2+2.7);
+    wall(F2A1-0.2,F2A1+0.2,F2P0,F2P1,Y2,Y2+2.7);
+    wall(2.6,4.8,0.6,2.5,0,5.4); // lift shaft
+    wall(F3A0,F3A1,F3P1-0.12,F3P1+0.12,Y3,Y3+1.05);
+    wall(F3A0,F3A1,F3P0-0.12,F3P0+0.12,Y3,Y3+1.05);
+    wall(F3A0-0.12,F3A0+0.12,F3P0,F3P1,Y3,Y3+1.05);
+    wall(F3A1-0.12,F3A1+0.12,F3P0,F3P1,Y3,Y3+1.05);
+    for(let a=F2A0+8;a<F2A1;a+=12)wall(a-0.22,a+0.22,-6.2,-5.7,Y2,Y2+2.7);
+
+    function bandH(al,pe,s){
+      if(al<s.a0||al>s.a1)return 0;
+      const t=(pe-s.p0)/(s.p1-s.p0);
+      if(t<0||t>1)return 0;
+      if(s.steps>0){
+        const k=Math.min(s.steps-1,Math.floor(t*s.steps));
+        return s.y0+(k+1)/s.steps*(s.y1-s.y0);
+      }
+      return s.y0+t*(s.y1-s.y0);
+    }
+    // One fn per surface so groundH can pick the floor under the player
+    // (a single max() would hide the stairs under the 3F deck).
+    function loc(x,z){return st.active?null:[(x-EX)*rdx+(z-EZ)*rdz,(x-EX)*npx+(z-EZ)*npz];}
+    addFloorFn((x,z)=>{const p=loc(x,z);if(!p)return 0;const[al,pe]=p;return (al>=F2A0&&al<=F2A1&&pe>=F2P0&&pe<=F2P1)?Y2:0;});
+    addFloorFn((x,z)=>{const p=loc(x,z);if(!p)return 0;const[al,pe]=p;return (al>=F3A0&&al<=F3A1&&pe>=F3P0&&pe<=F3P1)?Y3:0;});
+    addFloorFn((x,z)=>{const p=loc(x,z);if(!p)return 0;return bandH(p[0],p[1],S1);});
+    addFloorFn((x,z)=>{const p=loc(x,z);if(!p)return 0;return bandH(p[0],p[1],ES);});
+    addFloorFn((x,z)=>{const p=loc(x,z);if(!p)return 0;return bandH(p[0],p[1],S2);});
+    addWallFn((x,y,z,R,PH)=>{
+      if(st.active)return false;
+      const al=(x-EX)*rdx+(z-EZ)*rdz,pe=(x-EX)*npx+(z-EZ)*npz,y1=y+PH;
+      for(const w of walls){
+        if(y1>w.y0&&y+0.02<w.y1&&al+R>w.a0&&al-R<w.a1&&pe+R>w.p0&&pe-R<w.p1)return true;
+      }
+      return false;
+    });
   }
 
   hideLOD(st);
@@ -937,10 +1109,12 @@ const P={pos:SPAWN.clone(),vel:new THREE.Vector3(),yaw:SPAWN_YAW,heading:SPAWN_Y
   aim:0,aiming:false,firing:false,lastFire:-9,phase:0,dead:0,hurtT:0,lastHurt:-9,tailV:[0,0],tailA:[0,0]};
 const keys={};let mouseDown=false;
 const RADIUS=0.3,PH=1.25;
-function boxHit(x,y,z){ // player AABB vs voxel grid
+function boxHit(x,y,z){ // player AABB vs voxel grid + registered walls
   const x0=toGX(x-RADIUS),x1=toGX(x+RADIUS),z0=toGZ(z-RADIUS),z1=toGZ(z+RADIUS);
   const y0=toGY(y+0.02),y1=toGY(y+PH);
-  for(let gy=y0;gy<=y1;gy++)for(let gz=z0;gz<=z1;gz++)for(let gx=x0;gx<=x1;gx++)if(gridAt(gx,gy,gz)!==-1)return true;return false;}
+  for(let gy=y0;gy<=y1;gy++)for(let gz=z0;gz<=z1;gz++)for(let gx=x0;gx<=x1;gx++)if(gridAt(gx,gy,gz)!==-1)return true;
+  for(const f of _wallFns)if(f(x,y,z,RADIUS,PH))return true;
+  return false;}
 function carPush(pos,r){for(const c of cars){if(c.air)continue;const dx=pos.x-c.pos.x,dz=pos.z-c.pos.z;if(dx*dx+dz*dz>16)continue;
   if(pos.y>1.7+c.pos.y)continue;
   const ch=Math.cos(c.heading),sh=Math.sin(c.heading);const lx=dx*ch-dz*sh,lz=dx*sh+dz*ch;const hx=1.0+r,hz=2.15+r;
@@ -1031,7 +1205,7 @@ function explode(x,y,z,R,opts={}){
   for(let k=0;k<22;k++){const a=Math.random()*6.28,sp=rr(1,6);
     smoke.spawn(x+rr(-1,1),y+rr(0,1.5),z+rr(-1,1),Math.cos(a)*sp,rr(1.5,5),Math.sin(a)*sp,rr(1.8,3.2),rr(0.5,0.9),rr(1.2,2.4),0x4a443e,0xa8a39c,1.3,0.6);}
   for(let k=0;k<14;k++)fire.spawn(x,y,z,rr(-16,16),rr(4,18),rr(-16,16),rr(0.6,1.2),0.12,0.18,0xfff0a0,0xff7a20,0.5,-18);
-  if(y<1.6){const sc=scorches[scI++%scorches.length];sc.position.set(x,groundH(x,z)+0.02,z);sc.scale.setScalar(R*rr(0.7,0.95));sc.rotation.z=Math.random()*6;sc.visible=true;}
+  if(y<1.6){const sc=scorches[scI++%scorches.length];sc.position.set(x,groundH(x,z,y)+0.02,z);sc.scale.setScalar(R*rr(0.7,0.95));sc.rotation.z=Math.random()*6;sc.visible=true;}
   emitters.push({x,y:Math.max(y,0.3),z,t:rr(2.5,4.5),acc:0,r:1});
   // destroy voxels
   const aff=new Set();const r=Math.ceil(R/CS)+1,ry=Math.ceil(R/CH)+1;const gx=toGX(x),gy=toGY(y),gz=toGZ(z);
@@ -1083,7 +1257,7 @@ function updateRockets(dt){
   for(let k=S.rockets.length-1;k>=0;k--){const r=S.rockets[k];r.sp=Math.min(r.sp+90*dt,62);r.life-=dt;
     const step=r.sp*dt,n=Math.ceil(step/0.4);let hit=null;
     for(let s=0;s<n&&!hit;s++){r.pos.addScaledVector(r.dir,step/n);
-      if(r.pos.y<=groundH(r.pos.x,r.pos.z)+0.05)hit='g';else if(solid(r.pos.x,r.pos.y,r.pos.z))hit='b';else if(onRail(r.pos.x,r.pos.y,r.pos.z)||trainHit(r.pos))hit='r';
+      if(r.pos.y<=groundH(r.pos.x,r.pos.z,r.pos.y)+0.05)hit='g';else if(solid(r.pos.x,r.pos.y,r.pos.z))hit='b';else if(onRail(r.pos.x,r.pos.y,r.pos.z)||trainHit(r.pos))hit='r';
       else{for(const c of cars){if(c.dead)continue;const dx=r.pos.x-c.pos.x,dz=r.pos.z-c.pos.z;if(dx*dx+dz*dz<5&&r.pos.y<1.8+c.pos.y){hit='c';break;}}
         if(!hit)for(const p of peds)if(p.state!=='down'&&Math.hypot(r.pos.x-p.pos.x,r.pos.z-p.pos.z)<0.7&&r.pos.y<2)hit='p';}}
     if(r.pos.x<X0-150||r.pos.x>X1+150||r.pos.z<Z0-150||r.pos.z>Z1+150||r.pos.y>160)r.life=0;
@@ -1105,7 +1279,7 @@ function aimTarget(){const f=camFwd(),o=camera.position.clone();let t=S.camDist|
 // ---------- input ----------
 const isTouch=('ontouchstart' in window)&&matchMedia('(pointer:coarse)').matches;
 let locked=false,hadLock=false;
-addEventListener('keydown',e=>{keys[e.code]=true;if(S.state==='play'){if(e.code==='KeyR')startReload();if(e.code==='Space'){e.preventDefault();jump();}if(e.code==='KeyP')pause();}});
+addEventListener('keydown',e=>{keys[e.code]=true;if(S.state==='play'){if(e.code==='KeyR')startReload();if(e.code==='Space'){e.preventDefault();jump();}if(e.code==='KeyP'||e.code==='Escape'){if(e.code==='Escape')e.preventDefault();pause();}}});
 addEventListener('keyup',e=>{keys[e.code]=false;});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouseDown=false;P.aiming=false;});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
@@ -1120,10 +1294,20 @@ function pause(){if(S.state!=='play')return;S.state='pause';document.getElementB
   if(document.pointerLockElement)document.exitPointerLock();}
 function resume(){S.state='play';document.getElementById('pause').style.display='none';if(!isTouch)tryLock();}
 document.getElementById('resumebtn').onclick=resume;
+function restartGame(){
+  // Full reload: hideLOD / hideFacade move mesh vertices, so an in-game
+  // rebuild of every damaged building is not reliable. Reload keeps ?lq=1
+  // and other URL params and restores the whole world.
+  try{sessionStorage.setItem('rgRestart','1');}catch(e){}
+  location.reload();
+}
+document.getElementById('restartbtn').onclick=restartGame;
 document.getElementById('startbtn').onclick=()=>{initAudio();if(AC&&AC.state==='suspended')AC.resume();
   document.getElementById('title').style.display='none';document.getElementById('hud').style.display='block';S.state='play';
   if(isTouch)document.getElementById('touch').style.display='block';else tryLock();
   help('<b>任务：把这座城市炸个稀巴烂！</b><br>左键发射火箭，右键瞄准。炸掉大楼底层，整栋楼会塌下来。<br>破坏越多，<b>通缉星</b>越高，警车会来追你。',10);};
+try{if(sessionStorage.getItem('rgRestart')==='1'){sessionStorage.removeItem('rgRestart');document.getElementById('startbtn').click();}}catch(e){}
+
 // touch controls
 const joy={id:null,x:0,y:0,cx:0,cy:0},look={id:null,x:0,y:0};
 if(isTouch){const J=document.getElementById('joy'),K=document.getElementById('joyk');
@@ -1151,9 +1335,9 @@ function updatePlayer(dt){
   const acc=P.grounded?14:3;P.vel.x+=(wx-P.vel.x)*Math.min(1,acc*dt);P.vel.z+=(wz-P.vel.z)*Math.min(1,acc*dt);
   P.vel.y-=24*dt;
   // axis-separated voxel collision
-  let nx=P.pos.x+P.vel.x*dt;if(!boxHit(nx,P.pos.y,P.pos.z))P.pos.x=nx;else P.vel.x=0;
-  let nz=P.pos.z+P.vel.z*dt;if(!boxHit(P.pos.x,P.pos.y,nz))P.pos.z=nz;else P.vel.z=0;
-  let ny=P.pos.y+P.vel.y*dt;const gh=groundH(P.pos.x,P.pos.z);P.grounded=false;
+  let nx=P.pos.x+P.vel.x*dt;if(!boxHit(nx,P.pos.y,P.pos.z)&&groundH(nx,P.pos.z,P.pos.y)<=P.pos.y+STEP_UP)P.pos.x=nx;else P.vel.x=0;
+  let nz=P.pos.z+P.vel.z*dt;if(!boxHit(P.pos.x,P.pos.y,nz)&&groundH(P.pos.x,nz,P.pos.y)<=P.pos.y+STEP_UP)P.pos.z=nz;else P.vel.z=0;
+  let ny=P.pos.y+P.vel.y*dt;const gh=groundH(P.pos.x,P.pos.z,P.pos.y);P.grounded=false;
   if(boxHit(P.pos.x,ny,P.pos.z)){if(P.vel.y<0){P.pos.y=Math.ceil(ny/CH)*CH;P.grounded=true;}P.vel.y=0;}
   else{P.pos.y=ny;if(P.pos.y<=gh){P.pos.y=gh;P.vel.y=0;P.grounded=true;}}
   if(boxHit(P.pos.x,P.pos.y,P.pos.z))P.pos.y+=CH*0.5; // unstuck (e.g. debris landed on us)
@@ -1350,10 +1534,10 @@ function tick(){
   if(manual)return;
   update(dt);render();}
 tick();
-window.__game={MAP,activate,RAIL,trains,get NACT(){return NACT},get facadeReady(){return facadeReady;},get facadeMesh(){return facadeMesh;},renderer,scene,flashLights,cellMesh,THREE,S,P,buildings,cars,peds,explode,fireRocket,falling,debris,camera,
+window.__game={MAP,activate,RAIL,trains,keys,groundH,get NACT(){return NACT},get facadeReady(){return facadeReady;},get facadeMesh(){return facadeMesh;},renderer,scene,flashLights,cellMesh,THREE,S,P,buildings,cars,peds,explode,fireRocket,falling,debris,camera,
   setLook(y,p){P.yaw=y;P.pitch=p;},alive,get fps(){return fps;},aimTarget,
   start(){document.getElementById('startbtn').click();},
-  step(n,dt=1/30){manual=true;for(let i=0;i<n;i++)update(dt);render();},auto(){manual=false;clock.getDelta();},click(){fireRocket();},view(x,y,z,lx,ly,lz,fov=60){manual=true;camera.position.set(x,y,z);camera.fov=fov;camera.updateProjectionMatrix();camera.lookAt(lx,ly,lz);render();},aim(v){P.aiming=v;},teleport(x,z){P.pos.set(x,0,z);P.vel.set(0,0,0);}};
+  step(n,dt=1/30,draw=true){manual=true;for(let i=0;i<n;i++)update(dt);if(draw!==false)render();},auto(){manual=false;clock.getDelta();},click(){fireRocket();},view(x,y,z,lx,ly,lz,fov=60){manual=true;camera.position.set(x,y,z);camera.fov=fov;camera.updateProjectionMatrix();camera.lookAt(lx,ly,lz);render();},aim(v){P.aiming=v;},teleport(x,z){P.pos.set(x,0,z);P.vel.set(0,0,0);}};
 console.log('voxels',TOTAL,'buildings',buildings.length,'cars',cars.length,'drive',driveCells.length);
 
 </script>
