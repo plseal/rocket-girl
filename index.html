@@ -100,7 +100,7 @@ canvas#gl.wasted{filter:grayscale(1) contrast(1.1) brightness(.8)}
 <div id="title">
   <div class="tbox">
     <div class="tleft">
-      <div class="logo gta"><div class="l1">木偶少女</div><div class="l2">火箭狂潮</div><div class="l3">ROCKET GIRL · 小岩站北口 → 西小岩 · 破坏沙盒 v0.2</div></div>
+      <div class="logo gta"><div class="l1">木偶少女</div><div class="l2">火箭狂潮</div><div class="l3">ROCKET GIRL · 小岩站北口 → 西小岩 · 破坏沙盒 v0.3</div></div>
       <div class="ctrl">
         <div><b>WASD</b> 移动</div><div><b>鼠标</b> 视角</div>
         <div><b>左键</b> 发射火箭</div><div><b>右键</b> 瞄准放大</div>
@@ -109,15 +109,16 @@ canvas#gl.wasted{filter:grayscale(1) contrast(1.1) brightness(.8)}
       </div>
       <button id="startbtn" class="btn gta">开始破坏 ▶</button>
       <div class="tnote">炸得越狠，通缉星越多。小心警车！绿色箱子补充火箭弹。</div>
-      <div class="tnote" style="font-size:11px;opacity:.75">地图出典: 国土交通省 PLATEAU（3D都市模型 东京都江户川区 2025年度）加工制作 · 位置参考 © OpenStreetMap contributors</div>
+      <div class="tnote" style="font-size:11px;opacity:.75">地图出典: 国土交通省 PLATEAU（3D都市模型 东京都江户川区 2025年度，含 LOD2 外观贴图）加工制作，按 CC BY 4.0 兼容条件使用 · 位置参考 © OpenStreetMap contributors</div>
     </div>
     <div id="girlAnim"></div>
   </div>
 </div>
-<div id="pause"><h2 class="gta">已暂停</h2><div id="pstats"></div><button id="resumebtn" class="btn gta">继续 ▶</button></div>
+<div id="pause"><h2 class="gta">已暂停</h2><div id="pstats"></div><button id="resumebtn" class="btn gta">继续 ▶</button><div class="tnote" style="font-size:11px;opacity:.7;max-width:640px;text-align:center;margin-top:8px">出典：国土交通省「PLATEAU」（3D都市モデル 東京都江戸川区 2025年度）を加工して作成 · CC BY 4.0 兼容</div></div>
 <div id="wasted"><div class="w1 gta">你倒下了</div><div class="w2 gta">WASTED</div></div>
 <div id="touch"><div id="joy" class="tb"><div id="joyk"></div></div><div id="tfire" class="tb">发射</div><div id="tjump" class="tb">跳</div><div id="taim" class="tb">瞄准</div></div>
 <script src="map_koiwa.js"></script>
+<script src="facades.js"></script>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -235,13 +236,30 @@ MAP.b.forEach((d,id)=>{
   buildings.push({id,cols,set,f:d.f,kind:k,bcol:base,shop:new THREE.Color(SHOPC[d.c%4]),value:k==='station'?4000:d.f>=8?2600:1500,name:d.n||'',poly:d.p,
     cx:cwx(sx/(cols.length/2)-0.5+0.5),cz:cwz(sz/(cols.length/2)-0.5+0.5),active:false,cells:[],alive:0,total:0,base:0,baseAlive:0,bonus:false,lod:[]});
 });
+const FAC=window.__FACADES;
+(function applyFacades(){
+  if(!FAC||!FAC.b)return;
+  for(const f of FAC.b){
+    if(f.id<0||!buildings[f.id])continue;
+    const b=buildings[f.id];
+    b.facade=true;
+    if(f.wall)b.bcol=new THREE.Color(f.wall[0]/255,f.wall[1]/255,f.wall[2]/255);
+    if(f.shop)b.shop=new THREE.Color(f.shop[0]/255,f.shop[1]/255,f.shop[2]/255);
+    if(f.roof)b.roofCol=new THREE.Color(f.roof[0]/255,f.roof[1]/255,f.roof[2]/255);
+    if(!b.hf)b.hf=new Map();
+    const hf=f.hf||[];
+    for(let i=0;i<hf.length;i+=3){const k=hf[i+1]*GX+hf[i],v=hf[i+2];const o=b.hf.get(k);if(o==null||v>o)b.hf.set(k,v);}
+  }
+})();
+function colFloors(b,x,z){if(b.hf){const v=b.hf.get(z*GX+x);return v||0;}return b.f;}
 function forShell(b,fn){const c=b.cols,S=b.set;
   for(let i=0;i<c.length;i+=2){const x=c[i],z=c[i+1];
     const ring=!S.has(z*GX+x+1)||!S.has(z*GX+x-1)||!S.has((z+1)*GX+x)||!S.has((z-1)*GX+x);
-    for(let y=0;y<b.f;y++){const top=y===b.f-1;if(ring||top||(y>0&&y%3===0))fn(x,y,z,ring,top);}}}
+    const F=colFloors(b,x,z);
+    for(let y=0;y<F;y++){const top=y===F-1;if(ring||top||(y>0&&y%3===0))fn(x,y,z,ring,top);}}}
 const _cc=new THREE.Color();
 function cellColor(b,x,y,z,ring,top,out){
-  if(top&&!ring)out.setHex(0x8b8b86);else if(y===0&&ring)out.copy(b.shop);else out.copy(b.bcol);
+  if(top&&!ring){if(b.roofCol)out.copy(b.roofCol);else out.setHex(0x8b8b86);}else if(y===0&&ring)out.copy(b.shop);else out.copy(b.bcol);
   if(b.kind==='station'&&ring&&y===2)out.setHex(0x2e9d4a);
   if(top&&ring)out.multiplyScalar(0.86);
   out.multiplyScalar(0.93+hash3(x,y,z)*0.12);return out;}
@@ -288,9 +306,47 @@ const cellPos=(i,out)=>out.set(cwx(cX[i]),(cY[i]+0.5)*CH,cwz(cZ[i]));
 function activate(b){if(b.active)return;b.active=true;const ic=cellMesh.instanceColor.array;
   forShell(b,(x,y,z,ring,top)=>{const g=gi(x,y,z);if(grid[g]!==-(2+b.id))return;const i=NACT++;cX[i]=x;cY[i]=y;cZ[i]=z;cB[i]=b.id;alive[i]=1;grid[g]=i;b.cells.push(i);
     cellColor(b,x,y,z,ring,top,_cc);ic[i*3]=_cc.r;ic[i*3+1]=_cc.g;ic[i*3+2]=_cc.b;_m4.makeTranslation(cwx(x),(y+0.5)*CH,cwz(z));cellMesh.setMatrixAt(i,_m4);});
-  cellMesh.count=NACT;cellMesh.instanceMatrix.needsUpdate=true;cellMesh.instanceColor.needsUpdate=true;hideLOD(b);}
+  cellMesh.count=NACT;cellMesh.instanceMatrix.needsUpdate=true;cellMesh.instanceColor.needsUpdate=true;hideLOD(b);hideFacade(b);}
 // returns a live voxel index at grid coords, voxelising an intact building on demand
 function liveAt(x,y,z){let v=gridAt(x,y,z);if(v<=-2){activate(buildings[-v-2]);v=gridAt(x,y,z);}return v;}
+
+let facadeMesh=null,facadeReady=false;
+function hideFacade(b){
+  if(!facadeMesh||!b.facadeRange)return;
+  const p=facadeMesh.geometry.attributes.position;
+  for(const [a,c] of b.facadeRange){for(let i=a;i<c;i++)p.setXYZ(i,0,-50,0);}
+  p.needsUpdate=true;}
+(function loadFacades(){
+  if(LQ||!FAC||!FAC.atlas)return;
+  new THREE.TextureLoader().load(FAC.atlas,tex=>{
+    tex.colorSpace=THREE.SRGBColorSpace;tex.flipY=true;
+    tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+    const P=[],N=[],U=[],I=[];
+    for(const f of FAC.b){
+      if(!f.i||!f.i.length)continue;
+      if(f.id>=0&&buildings[f.id]&&buildings[f.id].active)continue;
+      const base=P.length/3;
+      for(let i=0;i<f.p.length;i++)P.push(f.p[i]);
+      for(let i=0;i<f.n.length;i++)N.push(f.n[i]);
+      for(let i=0;i<f.u.length;i++)U.push(f.u[i]);
+      for(const t of f.i)I.push(base+t);
+      if(f.id>=0&&buildings[f.id]){
+        const b=buildings[f.id];
+        if(!b.facadeRange)b.facadeRange=[];
+        b.facadeRange.push([base,P.length/3]);
+        hideLOD(b);
+      }
+    }
+    if(!P.length)return;
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
+    g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));
+    g.setIndex(I);g.computeBoundingSphere();
+    const mat=new THREE.MeshLambertMaterial({map:tex,side:THREE.DoubleSide});
+    facadeMesh=new THREE.Mesh(g,mat);facadeMesh.castShadow=facadeMesh.receiveShadow=true;scene.add(facadeMesh);facadeReady=true;
+  },undefined,err=>{console.warn('facade atlas failed',err);facadeReady='fail';});
+})();
 
 // backdrop buildings outside the playable area (static, merged)
 {const W=[],Rf=[];const pal=[0xc9c4b8,0xb7b9bb,0xd6cdbd,0xa9adb2,0xcfc2b0];
@@ -981,7 +1037,7 @@ function tick(){
   if(manual)return;
   update(dt);render();}
 tick();
-window.__game={MAP,activate,RAIL,trains,get NACT(){return NACT},renderer,scene,flashLights,cellMesh,THREE,S,P,buildings,cars,peds,explode,fireRocket,falling,debris,camera,
+window.__game={MAP,activate,RAIL,trains,get NACT(){return NACT},get facadeReady(){return facadeReady;},get facadeMesh(){return facadeMesh;},renderer,scene,flashLights,cellMesh,THREE,S,P,buildings,cars,peds,explode,fireRocket,falling,debris,camera,
   setLook(y,p){P.yaw=y;P.pitch=p;},alive,get fps(){return fps;},aimTarget,
   start(){document.getElementById('startbtn').click();},
   step(n,dt=1/30){manual=true;for(let i=0;i<n;i++)update(dt);render();},auto(){manual=false;clock.getDelta();},click(){fireRocket();},view(x,y,z,lx,ly,lz,fov=60){manual=true;camera.position.set(x,y,z);camera.fov=fov;camera.updateProjectionMatrix();camera.lookAt(lx,ly,lz);render();},aim(v){P.aiming=v;},teleport(x,z){P.pos.set(x,0,z);P.vel.set(0,0,0);}};
