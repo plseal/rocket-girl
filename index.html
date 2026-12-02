@@ -214,10 +214,15 @@ const groundCanvas=document.createElement('canvas');groundCanvas.width=Math.ceil
     g.moveTo(corners[0][0],corners[0][1]);
     for(let i=1;i<corners.length;i++)g.lineTo(corners[i][0],corners[i][1]);
     g.closePath();g.fill();
-    // brick joints
+    // former building pads that are now plaza (e.g. the removed 2F block by the tree)
+    if(MAP.plaza){
+      g.fillStyle='#cbb392';
+      for(const p of MAP.plaza){poly(p);g.fill();}
+    }
+    // brick joints (range covers the north-exit plaza and the opened pad)
     g.strokeStyle='rgba(120,90,60,.28)';g.lineWidth=0.08;
-    for(let z=-16;z<12;z+=1.0){g.beginPath();g.moveTo(-16,z);g.lineTo(60,z);g.stroke();}
-    for(let x=-16;x<60;x+=2.0){g.beginPath();g.moveTo(x,-16);g.lineTo(x,12);g.stroke();}
+    for(let z=-16;z<15;z+=1.0){g.beginPath();g.moveTo(-16,z);g.lineTo(60,z);g.stroke();}
+    for(let x=-16;x<60;x+=2.0){g.beginPath();g.moveTo(x,-16);g.lineTo(x,15);g.stroke();}
     // blue painted strip near the north (IY) edge, as in the 2010 photo
     g.fillStyle='#3a8fc4';g.globalAlpha=0.85;
     g.beginPath();g.moveTo(-4,-15.2);g.lineTo(28,-15.2);g.lineTo(26,-12.4);g.lineTo(-6,-12.4);g.closePath();g.fill();
