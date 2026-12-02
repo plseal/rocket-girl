@@ -7,14 +7,14 @@ A GTA-style third-person sandbox in the browser. You play a little wooden toy gi
 
 ## Run
 Serve the folder over HTTP and open `index.html`, e.g. `python3 -m http.server`. The map (`map_koiwa.js`) loads from a `<script>` tag, but the Ito-Yokado facade atlas (`facades.jpg`) needs HTTP (file:// will fall back to the block look). Three.js r160 comes from the unpkg CDN.
-Files the game needs: `index.html`, `map_koiwa.js` (map data, ~420 KB), `facades.js` (~22 KB) plus `facades.jpg` (~850 KB, stylised イトーヨーカドー小岩店 only), and `cheer_strip.png` (title-screen sprite animation from sprite-gen).
+Files the game needs: `index.html`, `map_koiwa.js` (map data, ~420 KB), `facades.js` (~22 KB) plus `facades.jpg` (~850 KB, stylised イトーヨーカドー小岩店 only), `cheer_strip.png` (title-screen sprite animation from sprite-gen), and `assets/christmas_tree.png` (north-exit plaza Christmas tree).
 URL params:
 - `?lq=1`: low quality (no shadows, 0.75 pixel ratio, skip the Ito-Yokado facade atlas). Ito-Yokado still uses its 7-storey + sign-tower height field; 小岩駅 keeps the 2-storey undercroft, north-exit opening and canopy massing. Other buildings stay in the original block style.
 - `?ammo=inf`: unlimited rockets
 - `?seed=N`: random seed
 
 ## Controls
-WASD move · mouse look (pointer lock) · left click fire · right click aim/zoom · Space jump · Shift sprint · R reload · Esc/P pause.
+WASD move · mouse look (pointer lock) · left click fire · right click aim/zoom · Space jump · Shift sprint · R reload · Esc/P pause. The pause menu has 继续 and 重新开始 (a full new run).
 Touch devices get a basic joystick, look-drag, and fire/jump/aim buttons.
 
 ## Features
@@ -27,6 +27,7 @@ Touch devices get a basic joystick, look-drag, and fire/jump/aim buttons.
   - The north-exit plaza is the spawn point.
 - **小岩駅 北口.** The station (`buildings[99]`, kind=station) is no longer a solid 5-storey bar. A height field makes it a 2-storey shop + concourse undercroft (~6 m) with a hole at the north exit, so the viaduct and trains are visible from the plaza.
   - Teal flat canopy (~4.5 m) with a hand-drawn 「小岩駅（北口）」 sign (typographic JR stand-in, not the official mark), stairs, escalator, glass lift shaft, and a Shapo shopfront, all procedurally textured.
+  - The north-exit stairs and escalator are walkable up to a 2F Shapo shopping concourse (corridor, shopfronts, lighting, typographic 「シャポー小岩」 lettering — not official logos). A short stair continues to a 3F north deck beside the tracks. Walkable floors and walls disable when the station is destroyed.
   - Plaza brick paving, painted band, crosswalk, planters, and a simplified east pedestrian overpass (green underside, white columns). No north-exit bus rotary (the real bus station is on the south side).
   - On the first rocket hit, the decorative station mesh is hidden and the building swaps to the destructible voxel shell (2 floors, open at the entrance), same pattern as Ito-Yokado. Plaza extras stay. `?lq=1` keeps this massing (canvas textures, no extra atlas file).
 - **イトーヨーカドー小岩店.** This building (`buildings[7]`, 西小岩1-24-1, opposite the north exit) has a custom facade. Every other ordinary building stays in the original block style, with its original height.
@@ -70,3 +71,7 @@ The Koiwa Station north exit is also a stylised reconstruction (procedural / can
 ## 角色原稿
 
 ![角色原稿](art/original.jpg)
+
+广场圣诞树的手绘原稿：
+
+![广场圣诞树原稿](art/christmas_tree_original.jpg)

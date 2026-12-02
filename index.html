@@ -903,6 +903,60 @@ const crateSpots=[];for(let i=0;i<lamps.length;i+=22){const l=lamps[i];crateSpot
     const m=new THREE.Mesh(merge(parts),VCMAT);m.castShadow=m.receiveShadow=true;scene.add(m);
   }
 })();
+
+// ---------- plaza Christmas tree (hand-drawn cutout, not station decor) ----------
+// Crossed alpha-tested planes, ~7.2 m tall, on the west side of the north-exit plaza so it
+// does not block the stairs/escalator or the centre path. A rocket knocks it
+// over in a confetti burst; 重新开始 reloads the page and it comes back.
+const xmasTree=(function buildPlazaXmasTree(){
+  const st=buildings.find(b=>b.kind==='station');
+  const rdx=MAP.rail[2],rdz=MAP.rail[3],npx=-rdz,npz=rdx;
+  const EX=st&&st.ex!=null?st.ex:38,EZ=st&&st.ez!=null?st.ez:13;
+  const AL=5.5, PE=17.2, H=7.2, W=H*(617/1024), CR=1.15;
+  const wx=EX+AL*rdx+PE*npx, wz=EZ+AL*rdz+PE*npz;
+  const yawN=Math.atan2(npx,npz);
+  const tree={alive:true,falling:false,fallT:0,fallAx:0,fallAz:0,x:wx,z:wz,h:H,r:CR,grp:null,light:null,
+    hitRocket(p){if(!this.alive||this.falling)return false;const dx=p.x-wx,dz=p.z-wz;return dx*dx+dz*dz<(W*0.28)*(W*0.28)&&p.y>0.05&&p.y<H+0.4;},
+    inBlast(x,y,z,R){if(!this.alive||this.falling)return false;if(y>H+1.2)return false;return Math.hypot(wx-x,wz-z)<R+W*0.28;},
+    hit(x,y,z){if(!this.alive||this.falling)return;this.alive=false;this.falling=true;this.fallT=0;
+      let dx=wx-x,dz=wz-z,d=Math.hypot(dx,dz);
+      if(d<0.2){dx=npx;dz=npz;d=1;}
+      this.fallAx=(dz/d)*(Math.PI/2);this.fallAz=-(dx/d)*(Math.PI/2);
+      if(this.light)this.light.intensity=0;
+      crime(1500);
+      const cols=[0xe23b2f,0xffd24a,0x3fa85a,0xf4f1ea,0xff8a30,0x7ec8e8];
+      for(let k=0;k<52;k++){const a=Math.random()*6.28,sp=rr(3,11),yy=rr(0.8,H*0.85);
+        spawnDebris(wx+Math.cos(a)*0.2,yy,wz+Math.sin(a)*0.2,Math.cos(a)*sp,rr(4,13),Math.sin(a)*sp,rr(0.08,0.22),
+          ((cols[k%cols.length]>>16)&255)/255,((cols[k%cols.length]>>8)&255)/255,(cols[k%cols.length]&255)/255);}
+      for(let k=0;k<18;k++){const a=Math.random()*6.28,sp=rr(1,5);
+        (k%2?fire:smoke).spawn(wx,rr(1,4),wz,Math.cos(a)*sp,rr(2,7),Math.sin(a)*sp,rr(0.5,1.1),0.2,0.7,cols[k%cols.length],0xfff0c0,1.4,0.4);}
+    },
+    update(dt){
+      if(this.alive&&this.light)this.light.intensity=3.1+0.7*Math.sin((typeof S!=='undefined'?S.time:0)*2.2);
+      if(!this.falling||!this.grp)return;
+      this.fallT+=dt;const k=Math.min(1,this.fallT/0.9),e=k*k*(3-2*k);
+      this.grp.rotation.x=this.fallAx*e;this.grp.rotation.z=this.fallAz*e;
+      if(k>=1)this.falling=false;}
+  };
+  const tex=new THREE.TextureLoader().load(LQ?'assets/christmas_tree_512.png':'assets/christmas_tree.png');
+  tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=LQ?1:4;
+  const mat=new THREE.MeshLambertMaterial({map:tex,transparent:true,alphaTest:0.38,depthWrite:true,side:THREE.DoubleSide});
+  const geo=new THREE.PlaneGeometry(W,H);
+  const grp=new THREE.Group();
+  const a=new THREE.Mesh(geo,mat);a.position.y=H/2-0.05;a.castShadow=!LQ;a.receiveShadow=!LQ;
+  const b=a.clone();b.rotation.y=Math.PI/2;
+  grp.add(a);grp.add(b);
+  grp.position.set(wx,0,wz);grp.rotation.y=yawN;
+  scene.add(grp);tree.grp=grp;
+  if(!LQ){const lit=new THREE.PointLight(0xffc080,3.4,14,2);lit.position.set(wx,3.4,wz);lit.castShadow=false;scene.add(lit);tree.light=lit;}
+  addWallFn((x,y,z,R)=>{
+    if(!tree.alive)return false;
+    if(y>2.15)return false;
+    const dx=x-wx,dz=z-wz,lim=CR+R;
+    return dx*dx+dz*dz<lim*lim;
+  });
+  return tree;
+})();
 // ---------- particles ----------
 class PSys{
   constructor(max,mat,geo){this.max=max;this.mesh=new THREE.InstancedMesh(geo,mat,max);
@@ -1218,6 +1272,7 @@ function explode(x,y,z,R,opts={}){
     for(let k=0;k<6;k++)spawnDebris(t[0],rr(1,3.5),t[1],rr(-6,6),rr(4,10),rr(-6,6),rr(0.4,0.9),k<2?0.35:0.15,k<2?0.2:0.42,k<2?0.1:0.12);}});
   lamps.forEach((t,i)=>{if(t.alive&&Math.hypot(t[0]-x,t[1]-z)<R*0.9&&y<7){t.alive=false;lc.setMatrixAt(i,ZEROM);lc.instanceMatrix.needsUpdate=true;crime(1200);
     for(let k=0;k<4;k++)spawnDebris(t[0],rr(0.5,4),t[1],rr(-6,6),rr(4,10),rr(-6,6),k?0.3:0.5,0.07,0.08,0.09);}});
+  if(typeof xmasTree!=='undefined'&&xmasTree.inBlast(x,y,z,R))xmasTree.hit(x,y,z);
   for(const c of cars)if(!c.dead){const cd=Math.hypot(c.pos.x-x,c.pos.y+0.8-y,c.pos.z-z);if(cd<R+1.6)setTimeout(()=>killCar(c,x,z),opts.chain?rr(150,450):rr(40,120));}
   for(const p of peds){const pd=Math.hypot(p.pos.x-x,p.pos.z-z);if(pd<R*1.7)knockPed(p,x,y,z,14);else if(pd<40&&p.state==='walk'){p.state='flee';p.flee=rr(5,9);p.fx=x;p.fz=z;}}
   for(const c of cars)if(c.kind==='traffic'&&!c.dead&&Math.hypot(c.pos.x-x,c.pos.z-z)<35)c.panic=6;
@@ -1259,7 +1314,8 @@ function updateRockets(dt){
     for(let s=0;s<n&&!hit;s++){r.pos.addScaledVector(r.dir,step/n);
       if(r.pos.y<=groundH(r.pos.x,r.pos.z,r.pos.y)+0.05)hit='g';else if(solid(r.pos.x,r.pos.y,r.pos.z))hit='b';else if(onRail(r.pos.x,r.pos.y,r.pos.z)||trainHit(r.pos))hit='r';
       else{for(const c of cars){if(c.dead)continue;const dx=r.pos.x-c.pos.x,dz=r.pos.z-c.pos.z;if(dx*dx+dz*dz<5&&r.pos.y<1.8+c.pos.y){hit='c';break;}}
-        if(!hit)for(const p of peds)if(p.state!=='down'&&Math.hypot(r.pos.x-p.pos.x,r.pos.z-p.pos.z)<0.7&&r.pos.y<2)hit='p';}}
+        if(!hit)for(const p of peds)if(p.state!=='down'&&Math.hypot(r.pos.x-p.pos.x,r.pos.z-p.pos.z)<0.7&&r.pos.y<2)hit='p';
+        if(!hit&&typeof xmasTree!=='undefined'&&xmasTree.hitRocket(r.pos))hit='x';}}
     if(r.pos.x<X0-150||r.pos.x>X1+150||r.pos.z<Z0-150||r.pos.z>Z1+150||r.pos.y>160)r.life=0;
     r.fl.scale.set(1,1,rr(0.7,1.4));r.trail+=dt;r.dist=(r.dist||0)+r.sp*dt;
     while(r.trail>0.012){r.trail-=0.012;if(r.dist<2.5)continue;const t=r.pos;smoke.spawn(t.x-r.dir.x*0.5+rr(-.1,.1),t.y-r.dir.y*0.5+rr(-.1,.1),t.z-r.dir.z*0.5+rr(-.1,.1),rr(-0.4,0.4),rr(0.2,0.9),rr(-0.4,0.4),rr(0.9,1.5),0.1,Math.min(0.75,0.15+r.dist*0.03)*rr(0.7,1.1),0xf2eee6,0xa9a49d,1.2,0.4);}
@@ -1520,8 +1576,8 @@ function updateHUD(dt){
 const clock=new THREE.Clock();let fpsAcc=0,fpsN=0,fps=0;
 function update(dt){
   if(S.state==='title'){S.time+=dt;const a=S.time*0.06;camera.position.set(Math.cos(a)*120,85,-30+Math.sin(a)*120);camera.lookAt(0,0,-20);
-    updateTrains(dt);updateCars(dt);updatePeds(dt);updateFX(dt);girl.g.position.copy(P.pos);}
-  else if(S.state==='play'){S.time+=dt;updatePlayer(dt);updateTrains(dt);updateRockets(dt);updateFalling(dt);updateCars(dt);updatePeds(dt);updateFX(dt);updateWanted(dt);updateCamera(dt);updateHUD(dt);}}
+    updateTrains(dt);updateCars(dt);updatePeds(dt);updateFX(dt);if(typeof xmasTree!=='undefined')xmasTree.update(dt);girl.g.position.copy(P.pos);}
+  else if(S.state==='play'){S.time+=dt;updatePlayer(dt);updateTrains(dt);updateRockets(dt);updateFalling(dt);updateCars(dt);updatePeds(dt);updateFX(dt);if(typeof xmasTree!=='undefined')xmasTree.update(dt);updateWanted(dt);updateCamera(dt);updateHUD(dt);}}
 function render(){
   const fc=S.state==='title'?new THREE.Vector3(0,0,-20):P.pos;
   sun.position.set(fc.x+SUNDIR.x*150,SUNDIR.y*150,fc.z+SUNDIR.z*150);sun.target.position.set(fc.x,0,fc.z);
@@ -1534,7 +1590,7 @@ function tick(){
   if(manual)return;
   update(dt);render();}
 tick();
-window.__game={MAP,activate,RAIL,trains,keys,groundH,get NACT(){return NACT},get facadeReady(){return facadeReady;},get facadeMesh(){return facadeMesh;},renderer,scene,flashLights,cellMesh,THREE,S,P,buildings,cars,peds,explode,fireRocket,falling,debris,camera,
+window.__game={MAP,activate,RAIL,trains,keys,groundH,xmasTree,get NACT(){return NACT},get facadeReady(){return facadeReady;},get facadeMesh(){return facadeMesh;},renderer,scene,flashLights,cellMesh,THREE,S,P,buildings,cars,peds,explode,fireRocket,falling,debris,camera,
   setLook(y,p){P.yaw=y;P.pitch=p;},alive,get fps(){return fps;},aimTarget,
   start(){document.getElementById('startbtn').click();},
   step(n,dt=1/30,draw=true){manual=true;for(let i=0;i<n;i++)update(dt);if(draw!==false)render();},auto(){manual=false;clock.getDelta();},click(){fireRocket();},view(x,y,z,lx,ly,lz,fov=60){manual=true;camera.position.set(x,y,z);camera.fov=fov;camera.updateProjectionMatrix();camera.lookAt(lx,ly,lz);render();},aim(v){P.aiming=v;},teleport(x,z){P.pos.set(x,0,z);P.vel.set(0,0,0);}};
